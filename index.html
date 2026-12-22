@@ -53,7 +53,7 @@
     /* ── 3D CANVAS ── */
     #heroCanvas {
       position: absolute; inset: 0; width: 100%; height: 100%;
-      pointer-events: none; z-index: 0; opacity: 0.55;
+      pointer-events: none; z-index: 0; opacity: 0.7;
     }
 
     /* ── NAV ── */
@@ -99,9 +99,9 @@
       position: absolute; border-radius: 50%;
       filter: blur(80px); pointer-events: none;
     }
-    .blob-1 { width: 600px; height: 600px; background: radial-gradient(circle, rgba(124,58,237,0.35), transparent 70%); top: -100px; left: -150px; }
-    .blob-2 { width: 500px; height: 500px; background: radial-gradient(circle, rgba(192,38,211,0.3), transparent 70%); bottom: -50px; right: 200px; }
-    .blob-3 { width: 300px; height: 300px; background: radial-gradient(circle, rgba(236,72,153,0.2), transparent 70%); top: 200px; right: 100px; }
+    .blob-1 { width: 600px; height: 600px; background: radial-gradient(circle, rgba(124,58,237,0.45), transparent 70%); top: -100px; left: -150px; }
+    .blob-2 { width: 500px; height: 500px; background: radial-gradient(circle, rgba(192,38,211,0.4), transparent 70%); bottom: -50px; right: 200px; }
+    .blob-3 { width: 300px; height: 300px; background: radial-gradient(circle, rgba(236,72,153,0.3), transparent 70%); top: 200px; right: 100px; }
 
     .hero-inner {
       max-width: 1140px; margin: 0 auto; width: 100%;
@@ -247,7 +247,7 @@
       border: 1px solid var(--border); border-radius: 12px;
       transition: border-color 0.2s, transform 0.2s;
     }
-    .highlight-item:hover { border-color: rgba(124,58,237,0.35); transform: translateX(4px); }
+    .highlight-item:hover { border-color: rgba(124,58,237,0.45); transform: translateX(4px); }
     .hi-icon { font-size: 1.4rem; flex-shrink: 0; }
     .hi-title { font-family: 'Fraunces', serif; font-size: 0.92rem; font-weight: 700; color: var(--text); margin-bottom: 2px; }
     .hi-sub { font-size: 0.78rem; color: var(--muted); }
@@ -504,6 +504,162 @@
       background: var(--surface2); border-radius: 12px; padding: 1rem;
       transition: all 0.3s;
     }
+    /* ── 3D GLASSMORPHISM CARDS ── */
+    .proj-card, .skill-card, .edu-card, .comp-card, .contact-item, .highlight-item, .cert-item {
+      background: rgba(26, 23, 53, 0.6);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    
+    /* ── 3D TILT ON HOVER (perspective) ── */
+    .proj-card {
+      transform-style: preserve-3d;
+      perspective: 800px;
+      transition: transform 0.4s ease, box-shadow 0.4s ease, border-color 0.3s;
+    }
+    .proj-card:hover {
+      transform: perspective(800px) rotateY(-3deg) rotateX(2deg) translateY(-8px) scale(1.02);
+      box-shadow: 0 20px 60px rgba(124,58,237,0.2), 0 0 40px rgba(124,58,237,0.08);
+      border-color: rgba(124,58,237,0.4);
+    }
+    .skill-card {
+      transform-style: preserve-3d;
+      perspective: 800px;
+      transition: transform 0.4s ease, box-shadow 0.4s ease, border-color 0.3s;
+    }
+    .skill-card:hover {
+      transform: perspective(800px) rotateY(3deg) rotateX(-2deg) translateY(-6px);
+      box-shadow: 0 16px 50px rgba(124,58,237,0.15), 0 0 30px rgba(124,58,237,0.06);
+      border-color: rgba(124,58,237,0.3);
+    }
+    
+    /* ── GLOWING BORDER ANIMATION ── */
+    @keyframes borderGlow {
+      0%, 100% { border-color: rgba(124,58,237,0.15); }
+      50% { border-color: rgba(192,38,211,0.4); }
+    }
+    .proj-card:nth-child(odd) { animation: borderGlow 4s ease-in-out infinite; }
+    
+    /* ── FLOATING 3D BADGES ── */
+    .cred {
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      transform-style: preserve-3d;
+      transition: transform 0.3s ease;
+    }
+    .cred:hover {
+      transform: perspective(600px) rotateY(-5deg) translateY(-4px) scale(1.03);
+    }
+    
+    /* ── HERO DEPTH LAYERS ── */
+    .hero::before {
+      content: ""; position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 50% at 65% 45%, rgba(124,58,237,0.08) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+    
+    /* ── 3D STAT CARDS ── */
+    .stat {
+      transition: transform 0.3s ease, box-shadow 0.3s;
+      transform-style: preserve-3d;
+    }
+    .stat:hover {
+      transform: perspective(600px) rotateX(-3deg) scale(1.06);
+      box-shadow: 0 10px 30px rgba(124,58,237,0.12);
+    }
+    
+    /* ── NEON SECTION DIVIDERS ── */
+    .section-alt::before {
+      content: ""; display: block; height: 1px;
+      background: linear-gradient(90deg, transparent 0%, var(--purple) 20%, var(--magenta) 50%, var(--cyan) 80%, transparent 100%);
+      opacity: 0.4;
+    }
+    
+    /* ── EXPERIENCE TIMELINE GLOW ── */
+    .exp-dot {
+      box-shadow: 0 0 15px rgba(124,58,237,0.4), 0 0 30px rgba(124,58,237,0.1);
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .exp-card:hover .exp-dot {
+      transform: scale(1.15);
+      box-shadow: 0 0 20px rgba(124,58,237,0.6), 0 0 40px rgba(124,58,237,0.2);
+    }
+    
+    /* ── PARALLAX-LIKE DEPTH FOR BLOBS ── */
+    .blob { transition: transform 0.3s ease-out; }
+    .blob-1 { animation: float1 8s ease-in-out infinite; }
+    .blob-2 { animation: float2 10s ease-in-out infinite; }
+    .blob-3 { animation: float3 7s ease-in-out infinite; }
+    @keyframes float1 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(30px, -20px) scale(1.05); }
+    }
+    @keyframes float2 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-25px, 15px) scale(1.08); }
+    }
+    @keyframes float3 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(20px, 25px) scale(0.95); }
+    }
+    
+    /* ── HERO PHOTO 3D FLOAT ── */
+    .hero-photo-wrap {
+      transform-style: preserve-3d;
+      animation: photoFloat 6s ease-in-out infinite;
+    }
+    @keyframes photoFloat {
+      0%, 100% { transform: perspective(800px) rotateY(0deg) translateY(0); }
+      25% { transform: perspective(800px) rotateY(3deg) translateY(-8px); }
+      75% { transform: perspective(800px) rotateY(-3deg) translateY(4px); }
+    }
+    .hero-photo-circle {
+      box-shadow: 0 20px 60px rgba(124,58,237,0.3), 0 0 80px rgba(192,38,211,0.1);
+    }
+    
+    /* ── CONTACT CARD 3D ── */
+    .contact-item {
+      transform-style: preserve-3d; perspective: 600px;
+      transition: transform 0.3s ease, box-shadow 0.3s, border-color 0.3s;
+    }
+    .contact-item:hover {
+      transform: perspective(600px) rotateY(-2deg) translateX(8px);
+      box-shadow: 0 8px 30px rgba(124,58,237,0.15);
+      border-color: rgba(124,58,237,0.3);
+    }
+    
+    /* ── GLOW CURSOR TRAIL (global) ── */
+    .cursor-glow {
+      position: fixed; width: 300px; height: 300px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(124,58,237,0.06) 0%, transparent 70%);
+      pointer-events: none; z-index: 9998;
+      transform: translate(-50%, -50%);
+      transition: left 0.15s ease-out, top 0.15s ease-out;
+    }
+    /* ── SUBTLE GRID BACKGROUND ── */
+    body::before {
+      content: "";
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(124,58,237,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,58,237,0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+    /* ── HERO BUTTON GLOW ── */
+    .btn-primary {
+      box-shadow: 0 4px 20px rgba(124,58,237,0.3);
+      transition: opacity 0.2s, transform 0.3s, box-shadow 0.3s;
+    }
+    .btn-primary:hover {
+      box-shadow: 0 8px 35px rgba(124,58,237,0.5), 0 0 20px rgba(124,58,237,0.2);
+      transform: translateY(-3px);
+    }
+    .btn-ghost {
+      transition: all 0.3s ease;
+    }
+    .btn-ghost:hover {
+      box-shadow: 0 4px 20px rgba(124,58,237,0.2);
+      transform: translateY(-3px);
+    }
   </style>
 </head>
 <body>
@@ -537,7 +693,7 @@
           <span class="cred-icon">⚡</span>
           <div class="cred-text">
             <span class="cred-title">E.I.T.</span>
-            <span class="cred-sub">APEGA · ID 320432</span>
+            <span class="cred-sub">Engineers Nova Scotia · ID 320432</span>
           </div>
         </div>
         <div class="cred cred-leed">
@@ -555,6 +711,7 @@
       <div class="hero-actions">
         <a href="#about" class="btn-primary">View My Work →</a>
         <a href="mailto:yashsonar2021@gmail.com" class="btn-ghost">✉ Get in Touch</a>
+        <a href="#projects" class="btn-ghost" style="border-color:var(--cyan);color:var(--cyan);">View Projects</a>
       </div>
     </div>
     <div class="hero-photo-wrap">
@@ -874,7 +1031,7 @@
     <div class="sec-label">Credentials</div>
     <h2 class="sec-title">Certifications & Training</h2>
     <div class="cert-grid">
-      <div class="cert-item reveal">EIT APEGA ID-320432</div>
+      <div class="cert-item reveal">EIT Engineers Nova Scotia ID-320432</div>
       <div class="cert-item reveal">LEED Green Associate — ID 11624981</div>
       <div class="cert-item reveal">PLC Programming from Scratch on RSLogix500 — Udemy</div>
       <div class="cert-item reveal">PLC Memory Organization — LinkedIn Learning</div>
@@ -949,12 +1106,13 @@
     });
   }, { threshold: 0.08 });
   document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
-
-  // ── 3D PARTICLE NETWORK ──
+  // ── 3D PARTICLE SPHERE ──
   const canvas = document.getElementById('heroCanvas');
   const ctx = canvas.getContext('2d');
-  let W, H, mouse = { x: -999, y: -999 };
-  const NODES = 90, CONNECT_DIST = 140, NODE_SPEED = 0.28;
+  let W, H, mouse = { x: 0.5, y: 0.5 };
+  const PARTICLES = 200;
+  const palette = ['124,58,237', '192,38,211', '236,72,153', '6,182,212', '99,102,241'];
+  let time = 0;
 
   function resize() {
     W = canvas.width = canvas.offsetWidth;
@@ -963,102 +1121,159 @@
   resize();
   window.addEventListener('resize', resize);
 
-  // track mouse only over hero
   const hero = document.querySelector('.hero');
   hero.addEventListener('mousemove', e => {
     const r = hero.getBoundingClientRect();
-    mouse.x = e.clientX - r.left;
-    mouse.y = e.clientY - r.top;
+    mouse.x = (e.clientX - r.left) / r.width;
+    mouse.y = (e.clientY - r.top) / r.height;
   });
-  hero.addEventListener('mouseleave', () => { mouse.x = -999; mouse.y = -999; });
 
-  // create nodes with z depth
-  const nodes = Array.from({ length: NODES }, () => ({
+  // Create particles on a sphere using fibonacci distribution
+  const particles = [];
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < PARTICLES; i++) {
+    const y = 1 - (i / (PARTICLES - 1)) * 2;
+    const radius = Math.sqrt(1 - y * y);
+    const theta = goldenAngle * i;
+    particles.push({
+      ox: radius * Math.cos(theta),
+      oy: y,
+      oz: radius * Math.sin(theta),
+      size: Math.random() * 2 + 0.5,
+      color: palette[i % palette.length],
+      speed: 0.3 + Math.random() * 0.3,
+      orbit: 180 + Math.random() * 100,
+    });
+  }
+
+  // Floating geometric shapes
+  const shapes = Array.from({ length: 12 }, (_, i) => ({
     x: Math.random() * 1400,
     y: Math.random() * 900,
-    z: Math.random(),           // depth 0=far 1=near
-    vx: (Math.random() - 0.5) * NODE_SPEED,
-    vy: (Math.random() - 0.5) * NODE_SPEED,
-    r: Math.random() * 1.5 + 0.8,
+    z: Math.random(),
+    size: 15 + Math.random() * 35,
+    rotation: Math.random() * Math.PI * 2,
+    rotSpeed: (Math.random() - 0.5) * 0.02,
+    vy: (Math.random() - 0.5) * 0.3,
+    vx: (Math.random() - 0.5) * 0.2,
+    type: i % 4, // 0=triangle, 1=square, 2=hexagon, 3=diamond
+    color: palette[i % palette.length],
+    alpha: 0.06 + Math.random() * 0.08,
   }));
 
-  // colour palette matching site
-  const palette = ['124,58,237', '192,38,211', '236,72,153', '6,182,212'];
+  function drawShape(shape, scaleX, scaleY) {
+    const sx = shape.x * scaleX, sy = shape.y * scaleY;
+    const s = shape.size * (0.5 + shape.z * 0.5);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(shape.rotation);
+    ctx.strokeStyle = `rgba(${shape.color},${shape.alpha})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (shape.type === 0) { // triangle
+      ctx.moveTo(0, -s); ctx.lineTo(s * 0.87, s * 0.5); ctx.lineTo(-s * 0.87, s * 0.5);
+    } else if (shape.type === 1) { // square
+      ctx.rect(-s / 2, -s / 2, s, s);
+    } else if (shape.type === 2) { // hexagon
+      for (let j = 0; j < 6; j++) {
+        const a = (Math.PI / 3) * j;
+        j === 0 ? ctx.moveTo(Math.cos(a) * s, Math.sin(a) * s) : ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+      }
+    } else { // diamond
+      ctx.moveTo(0, -s); ctx.lineTo(s * 0.6, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.6, 0);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
-
-    // scale nodes to canvas
+    time += 0.003;
     const scaleX = W / 1400, scaleY = H / 900;
+    const centerX = W * 0.65, centerY = H * 0.45;
+    const sphereRadius = Math.min(W, H) * 0.32;
 
-    // move nodes
-    nodes.forEach(n => {
-      n.x += n.vx; n.y += n.vy;
-      if (n.x < 0 || n.x > 1400) n.vx *= -1;
-      if (n.y < 0 || n.y > 900)  n.vy *= -1;
+    // Mouse-influenced rotation
+    const rotX = (mouse.y - 0.5) * 0.6;
+    const rotY = time + (mouse.x - 0.5) * 0.6;
 
-      // subtle mouse repulsion
-      const sx = n.x * scaleX, sy = n.y * scaleY;
-      const dx = sx - mouse.x, dy = sy - mouse.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 120) {
-        const force = (120 - dist) / 120 * 0.4;
-        n.vx += (dx / dist) * force;
-        n.vy += (dy / dist) * force;
-        // clamp speed
-        const spd = Math.sqrt(n.vx * n.vx + n.vy * n.vy);
-        if (spd > 1.5) { n.vx = n.vx / spd * 1.5; n.vy = n.vy / spd * 1.5; }
-      }
+    // Draw floating shapes
+    shapes.forEach(s => {
+      s.x += s.vx; s.y += s.vy; s.rotation += s.rotSpeed;
+      if (s.x < -50) s.x = 1450; if (s.x > 1450) s.x = -50;
+      if (s.y < -50) s.y = 950; if (s.y > 950) s.y = -50;
+      drawShape(s, scaleX, scaleY);
     });
 
-    // draw connections
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const a = nodes[i], b = nodes[j];
-        const sx1 = a.x * scaleX, sy1 = a.y * scaleY;
-        const sx2 = b.x * scaleX, sy2 = b.y * scaleY;
-        const dx = sx1 - sx2, dy = sy1 - sy2;
+    // Sort particles by z-depth for proper layering
+    const projected = particles.map((p, i) => {
+      const cosY = Math.cos(rotY * p.speed), sinY = Math.sin(rotY * p.speed);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+      let x = p.ox, y = p.oy, z = p.oz;
+      // Rotate around Y
+      const x1 = x * cosY - z * sinY;
+      const z1 = x * sinY + z * cosY;
+      // Rotate around X
+      const y1 = y * cosX - z1 * sinX;
+      const z2 = y * sinX + z1 * cosX;
+      const scale = 1 / (1 - z2 * 0.3); // perspective
+      return {
+        sx: centerX + x1 * p.orbit * scale,
+        sy: centerY + y1 * p.orbit * scale,
+        z: z2,
+        scale: scale,
+        size: p.size,
+        color: p.color,
+        idx: i,
+      };
+    });
+
+    projected.sort((a, b) => a.z - b.z);
+
+    // Draw connections between nearby particles
+    for (let i = 0; i < projected.length; i++) {
+      for (let j = i + 1; j < projected.length; j++) {
+        const a = projected[i], b = projected[j];
+        const dx = a.sx - b.sx, dy = a.sy - b.sy;
         const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < CONNECT_DIST) {
-          const avgZ = (a.z + b.z) / 2;
-          const alpha = (1 - d / CONNECT_DIST) * 0.45 * avgZ;
-          const col = palette[Math.floor((i + j) % palette.length)];
-          ctx.strokeStyle = `rgba(${col},${alpha})`;
-          ctx.lineWidth = avgZ * 1.2;
+        if (d < 80) {
+          const alpha = (1 - d / 80) * 0.15 * ((a.z + b.z + 2) / 4);
+          ctx.strokeStyle = `rgba(${a.color},${alpha})`;
+          ctx.lineWidth = 0.5;
           ctx.beginPath();
-          ctx.moveTo(sx1, sy1);
-          ctx.lineTo(sx2, sy2);
+          ctx.moveTo(a.sx, a.sy);
+          ctx.lineTo(b.sx, b.sy);
           ctx.stroke();
         }
       }
     }
 
-    // draw nodes
-    nodes.forEach((n, i) => {
-      const sx = n.x * scaleX, sy = n.y * scaleY;
-      const col = palette[i % palette.length];
-      const alpha = 0.5 + n.z * 0.5;
-      const radius = n.r * (0.6 + n.z * 0.8);
+    // Draw particles
+    projected.forEach(p => {
+      const alpha = 0.3 + (p.z + 1) * 0.35;
+      const radius = p.size * p.scale;
 
-      // glow
-      const grd = ctx.createRadialGradient(sx, sy, 0, sx, sy, radius * 4);
-      grd.addColorStop(0, `rgba(${col},${alpha * 0.6})`);
-      grd.addColorStop(1, `rgba(${col},0)`);
+      // Outer glow
+      const grd = ctx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, radius * 6);
+      grd.addColorStop(0, `rgba(${p.color},${alpha * 0.4})`);
+      grd.addColorStop(1, `rgba(${p.color},0)`);
       ctx.fillStyle = grd;
       ctx.beginPath();
-      ctx.arc(sx, sy, radius * 4, 0, Math.PI * 2);
+      ctx.arc(p.sx, p.sy, radius * 6, 0, Math.PI * 2);
       ctx.fill();
 
-      // core dot
-      ctx.fillStyle = `rgba(${col},${alpha})`;
+      // Core
+      ctx.fillStyle = `rgba(${p.color},${alpha})`;
       ctx.beginPath();
-      ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+      ctx.arc(p.sx, p.sy, radius, 0, Math.PI * 2);
       ctx.fill();
     });
 
     requestAnimationFrame(draw);
   }
   draw();
+
     // ── Active nav highlighting ──
     const sections = document.querySelectorAll("section[id]");
     const navLinks = document.querySelectorAll(".nav-links a");
@@ -1078,7 +1293,29 @@
     navLinks.forEach(a => a.addEventListener("click", () => {
       document.querySelector("nav").classList.remove("nav-open");
     }));
+    // ── CURSOR GLOW ──
+    const glow = document.getElementById("cursorGlow");
+    if (glow && window.innerWidth > 900) {
+      document.addEventListener("mousemove", e => {
+        glow.style.left = e.clientX + "px";
+        glow.style.top = e.clientY + "px";
+      });
+    }
+    
+    // ── PARALLAX MOUSE TILT FOR CARDS ──
+    document.querySelectorAll(".proj-card, .skill-card").forEach(card => {
+      card.addEventListener("mousemove", e => {
+        const r = card.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        card.style.transform = `perspective(800px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg) translateY(-6px) scale(1.02)`;
+      });
+      card.addEventListener("mouseleave", () => {
+        card.style.transform = "";
+      });
+    });
 </script>
   <button class="scroll-top" aria-label="Scroll to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+  <div class="cursor-glow" id="cursorGlow"></div>
 </body>
 </html>
