@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Pump station simulator</title>
-<meta name="claude:search" content="Interactive wastewater lift station simulator with a cutaway wet well. Choose the well size, one to five pumps, pump duty, pipework and flows, drag level setpoints, use fixed-speed or VFD control, and inject faults such as a storm, blocked pump or frozen level signal. Shows trends, alarms, capacity checks and matching PLC structured text. Also known as a wet well, sewage pumping or SCADA training simulator.">
+<meta name="claude:search" content="Interactive wastewater lift station simulator with a cutaway wet well. Choose well size, one to five pumps, flows, setpoints, fixed-speed or VFD control and a standby generator, then inject faults such as a storm, blocked pump, frozen level signal or power cut. Shows trends, alarms, capacity checks and energy cost, and gives PLC structured text and an Excel pack of I/O, tags, alarms and tests. Also known as a pump station, wet well or SCADA training simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap">
 <style>
@@ -50,6 +50,9 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:9px 10px
 .err{color:var(--bad);font-weight:600;min-height:1.5em}
 pre{overflow:auto;max-height:520px;background:var(--soft);padding:18px;border-radius:6px;font:14px/1.5 ui-monospace,Consolas,monospace;margin:0}
 label.ck{display:inline-flex;gap:8px;align-items:center;min-height:44px}label.ck input{width:20px;height:20px;accent-color:var(--in)}
+.scroll{overflow:auto;max-height:560px;border:1px solid var(--rule);border-radius:6px}.scroll table{font-size:15px}.scroll th,.scroll td{padding:8px 14px 8px 12px}.scroll th{position:sticky;top:0;background:var(--bg);z-index:1}.scroll td{min-width:90px}.scroll td:nth-child(n+3){min-width:130px}.scroll .name{min-width:190px;overflow-wrap:anywhere;font-weight:500}
+button:disabled{opacity:.6}.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}.go:hover{background:var(--ink);opacity:.88}.sps input[type=text]{font:inherit;font-size:16px;color:inherit;min-height:44px;border:1px solid var(--rule);background:transparent;border-radius:5px;padding:6px 14px}
+.seg{flex-wrap:wrap}
 </style></head><body>
 <div class="hero"><div class="w">
 <div class="top"><h1>Pump station simulator</h1><span class="clock" id="clock"></span>
@@ -67,19 +70,22 @@ label.ck{display:inline-flex;gap:8px;align-items:center;min-height:44px}label.ck
 <div class="head"><h2>Station design</h2><div class="row" id="presets"></div></div>
 <p>Changing the well, pumps or pipework restarts the simulation. Changing the depth or number of pumps also sets the level setpoints again. Heights are measured from the well floor.</p>
 <div class="sps" id="stn"></div><p class="err" id="serr" role="status"></p>
-<ul class="checks" id="checks"></ul></div></div>
+<ul class="checks" id="checks"></ul>
+<h2 style="margin:44px 0 10px">Electrical supply</h2><p>Motor size and current are estimated from the pump duty. Prices are examples, so enter your own. Nothing here restarts the simulation.</p>
+<div class="sps" id="ele"></div><p class="err" id="eerr" role="status"></p><ul class="checks" id="echecks"></ul></div></div>
 <div class="band"><div class="w">
 <div class="kpis" id="kpis"></div>
 <div class="head"><h2>Trends</h2><div class="seg lit" id="win" role="group" aria-label="Trend window"></div><button id="csv">Copy as CSV</button></div>
 <h3>Wet well level, m</h3><div class="chart" id="c1"></div>
 <h3>Flow, L/s <span class="key" style="background:var(--in)"></span>Inflow <span class="key" style="background:var(--out)"></span>Pumped</h3><div class="chart" id="c2"></div>
+<h3>Power, kW <span class="note" id="pkn"></span></h3><div class="chart" id="c3"></div>
 </div></div>
 
 <div class="band" style="background:var(--soft)"><div class="w two">
 <section><div class="head"><h2>Alarms</h2><button id="ack">Acknowledge all</button></div>
 <table><thead><tr><th>Time</th><th>Alarm</th><th>Priority</th><th>State</th></tr></thead><tbody id="alarms"></tbody></table></section>
 <section><div class="head"><h2>Same day, both controls</h2></div>
-<p id="verdict"></p><label class="ck"><input type="checkbox" id="cst"> Add a storm at 14:00</label><div id="cmp" style="margin-top:12px"></div>
+<p id="verdict"></p><p id="verdict2"></p><label class="ck"><input type="checkbox" id="cst"> Add a storm at 14:00</label><div id="cmp" style="margin-top:12px"></div>
 <p class="note">Simulates 24 hours with your setpoints and average inflow, all pumps healthy.</p></section>
 </div></div>
 
@@ -90,8 +96,15 @@ label.ck{display:inline-flex;gap:8px;align-items:center;min-height:44px}label.ck
 <div class="head" style="margin-top:28px"><h2>Control logic, structured text</h2><button id="cst2">Copy code</button></div>
 <p>This is the logic the simulator runs, written as an IEC 61131-3 function block with your setpoints. It has not been compiled or tested on a PLC. Review and test it before any use on site.</p>
 <pre id="st" tabindex="0"></pre>
+<div id="pack" style="margin-top:52px"><div class="head"><h2>PLC project pack</h2><button class="go" id="pxl">Download Excel workbook</button><button id="pcopy">Copy this table</button></div>
+<p>A first draft of the I/O list, tags, alarms and commissioning tests for the station above. It updates when you change the design. Check every line against your project before use.</p><p class="note" id="pmsg" role="status"></p>
+<div class="sps" style="max-width:480px;margin-bottom:22px"><label for="pre">Station prefix<input type="text" id="pre" maxlength="12" autocomplete="off"></label><label for="area">Area number<input type="number" id="area" min="0" max="9900" step="100"></label></div>
+<div class="kpis" id="psum"></div>
+<div class="seg lit" id="ptabs" role="group" aria-label="Project pack table" style="margin-bottom:14px"><button data-v="io">I/O list</button><button data-v="tags">Tags</button><button data-v="alarms">Alarms</button><button data-v="tests">Commissioning tests</button></div>
+<div class="scroll" id="pscroll" tabindex="0" role="region" aria-label="Project pack table"><table id="ptab"></table></div></div>
 <details style="margin-top:28px"><summary><b>Model and assumptions</b></summary>
 <p>All pumps are identical. Each follows H = H₀·s² − A·Q², passing through your duty point with a shut-off head H₀ of 1.8 times the duty head. Real curves differ, so check against the manufacturer's. Rising main friction uses Darcy-Weisbach with a friction factor of 0.02 and no fittings. Parallel flow is solved every simulated second. Best pump efficiency is 74% near the duty flow, the motor 92% and the VFD 96%. The daily inflow pattern is a typical shape, not data from a real site. The floats sit at 84% and 10% of the spill depth.</p>
+<p>Motors are the next standard size at least 10% above the highest expected shaft power, with 92% efficiency and 0.86 power factor. Starting current is 6.5 times full load direct on line, 3.5 times with a soft starter and 1 times with a VFD. Generator voltage dip assumes 20% transient reactance. The generator trips after 10 s above 110% of its kW rating, taken as 0.8 of kVA. Mains transfer back takes 5 minutes. Energy cost covers mains energy only, not demand charges, generator fuel or taxes.</p>
 <p>Left out: water hammer, pump heating, NPSH, partly full sewer storage and transmitter noise. Use it for training and trying out control ideas, not for sizing a station.</p></details>
 </div></div>
 <script>
@@ -100,15 +113,22 @@ const $=i=>document.getElementById(i), f=(x,d=0)=>x.toFixed(d), clamp=(x,a,b)=>M
 const NM=5,ORD=['1st','2nd','3rd','4th','5th'];
 const spl=c=>[['stop','Stop all'],...(c.N>1?[['assist','Stop assist pumps']]:[]),...ORD.slice(0,c.N).map((o,i)=>['start'+(i+1),`Start ${o} pump`]),['high','High level alarm']];
 const STN=[['shape','Well shape'],['dia','Well diameter, m',1,20,.1],['len','Well length, m',1,40,.1],['wid','Well width, m',1,40,.1],['depth','Depth to spill level, m',3,12,.1],['N','Number of pumps',1,NM,1],['qd','Duty flow per pump, L/s',2,1000,1],['hd','Duty head per pump, m',3,80,.5],['elev','Discharge height, m',3,80,.5],['dm','Main diameter, mm',50,1500,10],['lm','Main length, m',5,10000,10],['avgn','Average inflow, L/s',1,2000,1],['storm','Extra storm inflow, L/s',0,3000,5]];
+const YN=[[0,'No'],[1,'Yes']],ELE=[['volts','Supply voltage, V',[208,400,415,480,600].map(x=>[x,x+' V'])],['starter','Fixed speed starter',[['dol','Direct on line'],['soft','Soft starter']]],['gen','Standby generator',YN],['gkva','Generator size, kVA',5,5000,1],['gmax','Pumps on generator',1,NM,1],['gdelay','Generator start time, s',5,180,1],['pOff','Normal price, per kWh',0,5,.01],['pPk','Peak price, per kWh',0,5,.01],['pkS','Peak starts, hour',0,23,1],['pkE','Peak ends, hour',0,24,1],['dump','Pump down before peak',YN]];
+const KW=[.55,.75,1.1,1.5,2.2,3,4,5.5,7.5,11,15,18.5,22,30,37,45,55,75,90,110,132,160,200,250,315,355,400,500,630,710,800,1000,1250,1600,2000,2500];
+const inWin=(h,a,b)=>a<b?h>=a&&h<b:a>b&&(h>=a||h<b);
+const isPk=(t,c)=>inWin(t/3600%24,c.pkS,c.pkE),isPre=(t,c)=>c.pkS!=c.pkE&&!isPk(t,c)&&(c.pkS-t/3600%24+24)%24<=.5;
 const r5=x=>Math.round(x*20)/20;
 const levels=c=>{const d=c.depth,o={stop:r5(Math.max(.1*d+.4,.2*d)),assist:r5(.28*d),start1:r5(.4*d),high:r5(.72*d),target:r5(.36*d)};for(let i=2;i<=NM;i++)o['start'+i]=r5(.4*d+.22*d*(i-1)/Math.max(1,c.N-1));return o};
-const geo=c=>{const H0=1.8*c.hd,Q=c.qd/1000;return{AREA:c.shape=='rect'?c.len*c.wid:Math.PI*c.dia*c.dia/4,HH:.84*c.depth,LL:.1*c.depth,H0,A:(H0-c.hd)/Q/Q,QB:.93*Q,K:.0826*.02*c.lm/Math.pow(c.dm/1000,5),IDLE:.16*9.81*Q*c.hd/.74}};
+const geo=c=>{const H0=1.8*c.hd,Q=c.qd/1000,A=(H0-c.hd)/Q/Q,QB=.93*Q,K=.0826*.02*c.lm/Math.pow(c.dm/1000,5);
+ const eta=q=>Math.max(.12,.74*(1-Math.pow(q/QB-1,2))),h=H0-(c.elev-c.depth),qr=h>0?Math.sqrt(h/(K+A)):0,sh=Math.max(9.81*Q*c.hd/.74,qr?9.81*qr*(H0-A*qr*qr)/eta(qr):0);
+ const mkw=KW.find(k=>k>=sh*1.1)||Math.ceil(sh*1.1/100)*100,mel=mkw/.92,rt=Math.sqrt(3)*c.volts/1000,fla=mel/.86/rt,sx=c.vfd?1:c.starter=='soft'?3.5:6.5,dip=.2/(.2+c.gkva/(sx*fla*rt));
+ return{AREA:c.shape=='rect'?c.len*c.wid:Math.PI*c.dia*c.dia/4,HH:.84*c.depth,LL:.1*c.depth,H0,A,QB,K,IDLE:.16*9.81*Q*c.hd/.74,mkw,mel,fla,rt,sx,dip}};
 const mk=n=>({...n,g:geo(n)});
-const BASE={vfd:0,avg:45,storm:90,minspd:75,shape:'round',dia:5,len:6,wid:3.5,depth:5,N:3,qd:70,hd:15,elev:14,dm:250,lm:300};
+const BASE={vfd:0,avg:45,storm:90,minspd:75,shape:'round',dia:5,len:6,wid:3.5,depth:5,N:3,qd:70,hd:15,elev:14,dm:250,lm:300,volts:600,starter:'soft',gen:1,gkva:60,gmax:2,gdelay:10,pOff:.08,pPk:.16,pkS:16,pkE:21,dump:0,pre:'PS1',area:100};
 const DEF={...BASE,...levels(BASE)};
-const PRE=[['Small, 2 pumps',{shape:'round',dia:2.4,depth:4,N:2,qd:12,hd:12,elev:9,dm:100,lm:200,avg:5,storm:8}],['Medium, 3 pumps',{shape:'round',dia:5,depth:5,N:3,qd:70,hd:15,elev:14,dm:250,lm:300,avg:45,storm:90}],['Large, 5 pumps',{shape:'rect',len:12,wid:6,depth:6,N:5,qd:200,hd:18,elev:17,dm:700,lm:1500,avg:400,storm:300}]];
+const PRE=[['Small, 2 pumps',{shape:'round',dia:2.4,depth:4,N:2,qd:12,hd:12,elev:9,dm:100,lm:200,avg:5,storm:8,gkva:15,gmax:1}],['Medium, 3 pumps',{shape:'round',dia:5,depth:5,N:3,qd:70,hd:15,elev:14,dm:250,lm:300,avg:45,storm:90,gkva:60,gmax:2}],['Large, 5 pumps',{shape:'rect',len:12,wid:6,depth:6,N:5,qd:200,hd:18,elev:17,dm:700,lm:1500,avg:400,storm:300,gkva:250,gmax:3}]];
 const SHAPE=[.55,.45,.4,.4,.45,.65,1.05,1.5,1.55,1.35,1.2,1.15,1.2,1.15,1.05,1,1.05,1.2,1.4,1.45,1.3,1.1,.9,.7];
-const newState=(t,L,N)=>({t,L,req:0,lead:0,stag:99,dst:0,backup:0,disc:0,I:85,ref:0,fhh:0,fll:0,storm:-1,froz:null,lost:0,power:1,
+const newState=(t,L,N)=>({t,L,req:0,lead:0,stag:99,dst:0,backup:0,disc:0,I:85,ref:0,fhh:0,fll:0,storm:-1,froz:null,lost:0,power:1,mains:1,src:'mains',xt:0,gt:0,ret:0,ot:0,gfail:0,gtrip:0,amps:0,maxA:0,cost:0,dk:0,dm:0,
  p:Array.from({length:N},()=>({hoa:'A',s:0,run:0,trip:0,clog:0,fail:0,lowT:0,q:0,kw:0,st:[],n:0})),qin:0,q:0,H:0,kw:0,kwh:0,vin:0,vout:0,spill:0,spq:0,maxL:L,rd:L});
 const inflow=(s,c)=>{const h=(s.t/3600)%24,i=h|0,u=h-i;let q=c.avg*(SHAPE[i]*(1-u)+SHAPE[(i+1)%24]*u)*(1+.05*Math.sin(s.t/210)+.03*Math.sin(s.t/77));
  if(s.storm>=0){const m=(s.t-s.storm)/60;if(m>240)s.storm=-1;else q+=c.storm*(m<15?m/15:m<45?1:Math.exp(-(m-45)/35))}return q};
@@ -117,14 +137,16 @@ function control(s,c){ // mirrors the structured text
  const ok=!s.lost;
  if(ok&&((s.fhh&&s.rd<c.high)||(s.fll&&s.rd>c.stop)))s.disc=1;
  const valid=ok&&!s.disc,was=s.req;s.stag++;
+ const hold=c.dump&&isPk(s.t,c),pre=c.dump&&isPre(s.t,c),shift=hold?Math.max(0,c.high-.1-c['start'+c.N]):0,tgt=pre?c.stop+.15*(c.start1-c.stop):c.target+shift;
  let want=0;
- const N=c.N;if(valid){s.backup=0;for(let i=1;i<=N;i++)if(s.rd>=c["start"+i])want=i}
+ const N=c.N;if(valid){s.backup=0;for(let i=1;i<=N;i++)if(s.rd>=(i==1&&pre?c.stop+.3*(c.start1-c.stop):c["start"+i]+shift))want=i}
  else{if(s.fhh)s.backup=1;if(s.fll)s.backup=0;want=s.backup?N:0;if(!want)s.req=0}
+ if(s.src=='gen'){want=Math.min(want,c.gmax);s.req=Math.min(s.req,c.gmax)}
  if(want>s.req&&s.stag>=10){s.req++;s.stag=0}
  if(valid){if(s.rd<=c.assist&&s.req>1)s.req=1;if(s.rd<=c.stop)s.req=0}
  if(s.fll||!s.power)s.req=0;
  if(!s.req){s.ref=0;s.I=85}
- else if(c.vfd&&valid){const e=s.rd-c.target;s.I=clamp(s.I+40*e/120,c.minspd,100);s.ref=clamp(s.I+40*e,c.minspd,100)}
+ else if(c.vfd&&valid){const e=s.rd-tgt;s.I=clamp(s.I+40*e/120,c.minspd,100);s.ref=clamp(s.I+40*e,c.minspd,100)}
  else s.ref=100;
  s.dst=c.vfd&&valid&&s.req>1&&s.ref<=c.minspd+1?s.dst+1:0;
  if(s.dst>=120){s.req--;s.dst=0}
@@ -132,23 +154,32 @@ function control(s,c){ // mirrors the structured text
  let n=0;for(let i=0;i<N;i++){const p=s.p[(s.lead+i)%N],av=p.hoa=='A'&&!p.trip&&!p.fail;p.cmd=av&&n<s.req?1:0;n+=p.cmd}
  for(const p of s.p)if(p.hoa=='H'&&!p.trip&&s.power&&!s.fll)p.cmd=1;
 }
+function supply(s,c){
+ if(s.mains){if(s.src=='gen'){if(++s.ret>=300||!c.gen){s.src='none';s.xt=3}}else if(s.src=='none'&&--s.xt<=0)s.src='mains';if(s.src=='mains')s.gt=s.ret=0}
+ else{s.ret=0;if(s.src=='mains'){s.src='none';s.xt=3;s.gt=0}
+  const can=c.gen&&!s.gfail&&!s.gtrip;if(!can)s.src='none';else if(s.src=='none'&&++s.gt>=c.gdelay)s.src='gen'}
+ if(s.src=='gen'){s.ot=s.kw>c.gkva*.88?s.ot+1:0;if(s.ot>=10){s.gtrip=1;s.src='none';s.gt=0;s.ot=0}}else s.ot=0;
+ s.power=s.src=='none'?0:1;
+}
 function step(s,c){
+ supply(s,c);
  const {AREA,HH,LL,H0,A,QB,K,IDLE}=c.g,SPILL=c.depth,ELEV=c.elev;s.qin=inflow(s,c);
  s.fhh=s.L>=HH||(s.fhh&&s.L>HH-.2)?1:0;s.fll=s.L<=LL||(s.fll&&s.L<LL+.3)?1:0;
  s.rd=s.froz??s.L;control(s,c);
  let any=0;
- for(const p of s.p){if(p.cmd&&!p.run){p.st.push(s.t);p.n++}p.run=p.cmd;const tg=p.run?(p.hoa=='H'?1:s.ref/100):0,r=c.vfd?.1:.34;
+ for(const p of s.p){if(p.cmd&&!p.run){p.st.push(s.t);p.n++}p.run=p.cmd;const tg=p.run?(p.hoa=='H'?1:s.ref/100):0,r=c.vfd||c.starter=='soft'?.1:.34;
   p.s=s.power&&!p.trip?p.s+clamp(tg-p.s,-r,r):Math.max(0,p.s-.3);if(p.s>0)any=1;while(p.st.length&&p.st[0]<s.t-3600)p.st.shift()}
  const hs=ELEV-s.L;let Q=0,H=hs;
  if(any){let lo=hs,hi=H0;for(let k=0;k<26;k++){H=(lo+hi)/2;let q=0;for(const p of s.p)q+=curveQ(p.s,H,p.clog?A*14:A,H0);q>Math.sqrt((H-hs)/K)?lo=H:hi=H}}
- s.kw=0;
+ s.kw=s.amps=0;const {mel,fla,rt,sx}=c.g;
  for(const p of s.p){p.q=any?curveQ(p.s,H,p.clog?A*14:A,H0):0;Q+=p.q;
   const x=p.s?p.q/p.s/QB:0,eta=Math.max(.12,.74*(1-(x-1)*(x-1)));
   p.kw=p.s>.05?Math.max(9.81*p.q*H/eta,IDLE*p.s*p.s*p.s)/.92/(c.vfd?.96:1):0;s.kw+=p.kw;
+  p.a=p.s<=.05?0:c.vfd?p.kw/rt/.95:p.run&&p.s<.99?sx*fla:Math.hypot(p.kw,.593*mel)/rt;s.amps+=p.a;
   const clean=curveQ(p.s,H,A,H0);p.lowT=p.run&&clean>.18*QB&&p.q<.5*clean?p.lowT+1:0;if(p.lowT>60)p.fail=1}
  s.q=Q*1000;s.H=H;let L=s.L+(s.qin-s.q)/1000/AREA;s.spq=0;
  if(L>SPILL){s.spq=(L-SPILL)*AREA*1000;L=SPILL}
- s.L=Math.max(.04*c.depth,L);s.spill+=s.spq/1000;s.vin+=s.qin/1000;s.vout+=s.q/1000;s.kwh+=s.kw/3600;s.maxL=Math.max(s.maxL,s.L);s.t++;
+ s.L=Math.max(.04*c.depth,L);s.spill+=s.spq/1000;s.vin+=s.qin/1000;s.vout+=s.q/1000;s.kwh+=s.kw/3600;s.maxA=Math.max(s.maxA,s.amps);if(s.src=='mains'){s.cost+=s.kw/3600*(isPk(s.t,c)?c.pPk:c.pOff);s.dk+=s.kw/3600}if(s.t%900==0){s.dm=Math.max(s.dm,s.dk*4);s.dk=0}s.maxL=Math.max(s.maxL,s.L);s.t++;
 }
 const cap=(c,n)=>{const g=c.g,h=g.H0-(c.elev-c.start1);return n&&h>0?Math.sqrt(h/(g.K+g.A/n/n))*1000:0};
 // ---- app
@@ -158,13 +189,13 @@ const ok0=x=>{try{return !problem(x)&&!stnBad(x)}catch(e){return false}};let s,l
 if(d&&d.s){({s,log,tr,rate,win,paused}=d);c={...c,...d.c}}
 const ALM=[
  ['spill',1,'Wet well overflowing',s=>s.spq>0],['hh',1,'High-high float LSHH-101',s=>s.fhh],
- ['pwr',1,'Mains power lost',s=>!s.power],['lt',2,'Level transmitter LT-101 signal lost',s=>s.lost],
+ ['pwr',1,'Mains power lost',s=>!s.mains],['gf',1,'Generator failed to supply',s=>c.gen&&!s.mains&&(s.gtrip||(s.gfail&&s.src=='none'))],['og',3,'Station running on generator',s=>s.src=='gen'],['lt',2,'Level transmitter LT-101 signal lost',s=>s.lost],
  ['disc',2,'LT-101 disagrees with floats, running on floats',s=>s.disc],
  ['h',2,'High level',s=>!s.lost&&s.rd>=c.high],['ll',2,'Low-low float LSLL-101',s=>s.fll],
  ...[0,1,2,3,4].flatMap(i=>[['t'+i,2,`P${i+1} tripped on overload`,s=>s.p[i]?.trip],['c'+i,2,`P${i+1} low flow, taken out of auto`,s=>s.p[i]?.fail],['n'+i,3,`P${i+1} over 6 starts per hour`,s=>s.p[i]?.st.length>6]])];
 const hhmm=t=>{const m=Math.floor(t/60),d=Math.floor(m/1440);return String((m/60|0)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 const tick=()=>{step(s,c);for(const [id,pr,tx,fn] of ALM){const on=!!fn(s);let a=log.find(a=>a.id==id&&a.on);if(on&&!a){a=log.find(a=>a.id==id&&s.t-a.off<120);if(a)a.on=1;else{log.unshift({id,pr,tx,t:s.t,on:1,ack:0});log.length>60&&log.pop()}}else if(!on&&a){a.on=0;a.off=s.t}}
- if(s.t%10==0){tr.push([s.t,s.L,s.rd,s.qin,s.q,s.kw]);if(tr.length>8700)tr.splice(0,60)}};
+ if(s.t%10==0){tr.push([s.t,s.L,s.rd,s.qin,s.q,s.kw,s.amps]);if(tr.length>8700)tr.splice(0,60)}};
 const restart=()=>{s=newState(5*3600,c.stop+.3*(c.start1-c.stop),c.N);tr=[];log=[];for(let i=0;i<9600;i++)tick();log=log.filter(a=>a.on)};
 const save=()=>{try{localStorage.setItem('pumpsim',JSON.stringify(c))}catch(e){}};
 window.claude?.hot?.snapshot(()=>({c,s,log,tr:tr.slice(-1500),rate,win,paused}));
@@ -175,9 +206,21 @@ $('win').innerHTML=[1,2,6,24].map(r=>`<button data-v="${r}">${r} h</button>`).jo
 const sync=()=>{press($('rate'),b=>+b.dataset.v==rate);press($('win'),b=>+b.dataset.v==win);press($('mode'),b=>+b.dataset.v==c.vfd);$('pause').textContent=paused?'Run':'Pause';$('avg').max=Math.max(10,Math.ceil(c.N*c.qd*.6),c.avg);$('avg').value=c.avg;$('avgv').textContent=c.avg;
  for(const e of $('sps').querySelectorAll('input'))e.value=e.id=='minspd'?c.minspd:f(c[e.id],2);
  for(const e of $('stn').querySelectorAll('input,select')){e.value=e.id=='avgn'?c.avg:c[e.id];e.parentNode.hidden=c.shape=='rect'?e.id=='dia':e.id=='len'||e.id=='wid'}
- $('spt').textContent=`The well spills at ${f(c.depth,1)} m. The high float is at ${f(c.g.HH,2)} m and the low float at ${f(c.g.LL,2)} m.`;checks()};
+ $('spt').textContent=`The well spills at ${f(c.depth,1)} m. The high float is at ${f(c.g.HH,2)} m and the low float at ${f(c.g.LL,2)} m.`;
+ for(const e of $('ele').querySelectorAll('input,select')){e.value=c[e.id];e.parentNode.hidden=/^g(kva|max|delay)$/.test(e.id)&&!c.gen||e.id=='starter'&&!!c.vfd}
+ $('pre').value=c.pre;$('area').value=c.area;$('pkn').textContent=c.pkS==c.pkE?'':'Shaded while peak price applies';checks();echecks();drawPack()};
 const fields=()=>{$('sps').innerHTML=[...spl(c).map(x=>[x[0],x[1]+', m']),['target','VFD level target, m'],['minspd','VFD minimum speed, %']].map(([k,n])=>`<label for="${k}">${n}<input type="number" id="${k}" step="${k=='minspd'?1:.05}"></label>`).join('')};
 $('stn').innerHTML=STN.map(([k,n,a,b,st])=>`<label for="${k}">${n}${k=='shape'?'<select id="shape"><option value="round">Round</option><option value="rect">Rectangular</option></select>':`<input type="number" id="${k}" min="${a}" max="${b}" step="${st}">`}</label>`).join('');
+$('ele').innerHTML=ELE.map(([k,n,a,b,st])=>`<label for="${k}">${n}${Array.isArray(a)?`<select id="${k}">${a.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`:`<input type="number" id="${k}" min="${a}" max="${b}" step="${st}">`}</label>`).join('');
+const eleBad=n=>{for(const [k,l,a,b] of ELE){if(Array.isArray(a)){if(!a.some(o=>o[0]===n[k]))return `Choose ${l.toLowerCase()}.`;continue}if(!Number.isFinite(n[k])||n[k]<a||n[k]>b)return `${l.split(',')[0]} must be ${a} to ${b}.`}
+ if(!Number.isInteger(n.gmax)||n.gmax>n.N)return `Pumps on generator must be a whole number up to ${n.N}.`;return ''};
+const echecks=()=>{const g=c.g,q=c.qd<30?1:0,o=[],add=(bad,t,x)=>o.push(`<li class="${bad?'no':''}"><b>${t}</b>${x}</li>`),pk=c.avg*1.55*1.08;
+ add(0,`${g.mkw} kW motors, about ${f(g.fla,1)} A each`,`That is about ${f(g.mkw/.746)} hp at ${c.volts} V. Confirm with the pump supplier.`);
+ add(0,`Starting one pump draws about ${f(g.sx*g.fla)} A`,c.vfd?'The VFD ramps up without an inrush.':`With a VFD it would be about ${f(g.fla)} A${c.starter=='dol'?`, or ${f(3.5*g.fla)} A with a soft starter`:''}.`);
+ if(c.gen){const kva=c.gmax*g.mel/.86,ov=kva>c.gkva,bd=g.dip>.25;add(ov||bd,ov?'Problem: generator is too small to run the pumps':bd?'Problem: starting a pump pulls generator voltage down':'Generator can run and start the pumps',`${c.gmax} pump${c.gmax>1?'s need':' needs'} up to ${f(kva)} kVA of ${c.gkva} kVA. Starting causes about a ${f(g.dip*100)}% voltage dip. This check allows 25%.`);
+  const cg=cap(c,c.gmax);add(cg<pk,cg<pk?'Problem: generator pumps cannot keep up at peak':'Generator pumps keep up at peak',`They move ${f(cg,q)} L/s. Peak dry-day inflow is about ${f(pk,q)} L/s.`)}
+ else{const m=c.g.AREA*(c.depth-c.start1)*1000/pk/60;add(1,'Problem: no standby power',`After a power cut at peak inflow, the well spills in about ${f(m)} min from the first start level.`)}
+ $('echecks').innerHTML=o.join('')};
 const stnBad=n=>{for(const [k,l,a,b] of STN){if(k=='shape')continue;const v=k=='avgn'?n.avg:n[k];if(!Number.isFinite(v)||v<a||v>b)return `${l.split(',')[0]} must be ${a} to ${b}${l.split(',')[1]||''}.`}
  if(!Number.isInteger(n.N))return 'Number of pumps must be a whole number.';if(n.elev<n.depth)return 'Discharge height must be at or above the spill level.';return ''};
 const checks=()=>{const g=c.g,q=c.qd<30?1:0,one=cap(c,1),all=cap(c,c.N),firm=cap(c,c.N-1),pk=c.avg*1.55*1.08,V=g.AREA*(c.start1-c.stop),n=one*3.6/4/V/c.N,smin=Math.sqrt(Math.max(0,c.elev-c.start1)/g.H0)*100,o=[];
@@ -193,29 +236,136 @@ const problem=n=>{const S=spl(n),g=geo(n);for(const k of [...S.map(x=>x[0]),'tar
  for(let i=1;i<S.length;i++)if(n[S[i][0]]<n[S[i-1][0]]+.1-1e-6)return `${S[i][1]} must be at least 0.10 m above ${S[i-1][1].toLowerCase()}.`;
  const [tk,tn]=n.N>1?['start2','start 2nd pump']:['high','high level alarm'];if(n.target<n.stop+.1-1e-6||n.target>n[tk]-.1+1e-6)return `VFD level target must sit between stop all and ${tn}.`;
  if(n.minspd<50||n.minspd>95)return 'VFD minimum speed must be 50 to 95%.';return ''};
+$('ele').onchange=e=>{const k=e.target.id,x=e.target.value,n={...c,[k]:k=='starter'?x:x===''?NaN:+x},m=eleBad(n);$('eerr').textContent=m&&m+' Your last valid value is still running.';if(!m){c=mk(n);changed()}};
+$('pre').onchange=e=>{c.pre=e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g,'')||'PS1';if(/^[0-9]/.test(c.pre))c.pre='S'+c.pre;save();sync()};
+$('area').onchange=e=>{const v=Math.round(+e.target.value);c.area=e.target.value!==''&&v>=0&&v<=9900?v:c.area;save();sync()};
 let ct;const changed=()=>{save();sync();$('st').textContent=code();clearTimeout(ct);ct=setTimeout(compare,350)};
 $('sps').onchange=e=>{const n={...c,[e.target.id]:e.target.value===''?NaN:+e.target.value},m=problem(n);$('err').textContent=m&&m+' Your last valid value is still running.';if(!m){c=mk(n);changed()}};
 $('def').onclick=()=>{c=mk({...c,...levels(c),minspd:75});$('err').textContent='';changed()};
-const redesign=n=>{c=mk(n);restart();fields();pumpRows();$('serr').textContent=$('err').textContent='';build();changed();ui();charts()};
+const redesign=n=>{c=mk(n);restart();fields();pumpRows();$('serr').textContent=$('err').textContent=$('eerr').textContent='';build();changed();ui();charts()};
 $('stn').onchange=e=>{const k=e.target.id,v=k=='shape'?e.target.value:e.target.value===''?NaN:+e.target.value;let n={...c,[k=='avgn'?'avg':k]:v};const b=stnBad(n);$('serr').textContent=b&&b+' Your last valid station is still running.';if(b)return;
- if(k=='avgn'||k=='storm'){c=mk(n);changed();return}if(k=='depth'||k=='N')n={...n,...levels(n)};redesign(n)};
+ if(k=='avgn'||k=='storm'){c=mk(n);changed();return}if(k=='N')n.gmax=Math.min(n.gmax,n.N);if(k=='depth'||k=='N')n={...n,...levels(n)};redesign(n)};
 $('presets').innerHTML=PRE.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
 $('presets').onclick=e=>{const p=PRE[e.target.dataset.i];if(p){const n={...c,...p[1],minspd:75};redesign({...n,...levels(n)})}};
 $('rate').onclick=e=>{if(e.target.dataset.v){rate=+e.target.dataset.v;sync()}};
 $('win').onclick=e=>{if(e.target.dataset.v){win=+e.target.dataset.v;sync();charts()}};
-$('mode').onclick=e=>{if(e.target.dataset.v){c.vfd=+e.target.dataset.v;changed()}};
+$('mode').onclick=e=>{if(e.target.dataset.v){c=mk({...c,vfd:+e.target.dataset.v});changed()}};
 $('pause').onclick=()=>{paused=!paused;sync()};
 $('avg').oninput=e=>{c.avg=+e.target.value;$('avgv').textContent=c.avg};$('avg').onchange=changed;
 const FA=[['Storm',()=>s.storm>=0,()=>s.storm=s.storm>=0?-1:s.t],['Freeze level signal',()=>s.froz!=null,()=>{s.froz=s.froz==null?s.L:null;if(s.froz==null)s.disc=0}],
- ['Lose level signal',()=>s.lost,()=>s.lost=s.lost?0:1],['Cut mains power',()=>!s.power,()=>s.power=s.power?0:1]];
+ ['Lose level signal',()=>s.lost,()=>s.lost=s.lost?0:1],['Cut mains power',()=>!s.mains,()=>s.mains=s.mains?0:1],['Fail generator',()=>s.gfail||s.gtrip,()=>{if(s.gfail||s.gtrip)s.gfail=s.gtrip=0;else s.gfail=1}]];
 $('faults').innerHTML=FA.map((x,i)=>`<button class="f" data-i="${i}">${x[0]}</button>`).join('')+'<button data-i="9">Fix everything</button>';
-$('faults').onclick=e=>{const i=e.target.dataset.i;if(!i)return;if(i==9){s.storm=-1;s.froz=null;s.lost=s.disc=0;s.power=1;for(const p of s.p){p.trip=p.clog=p.fail=p.lowT=0;p.hoa='A'}}else FA[i][2]();ui()};
+$('faults').onclick=e=>{const i=e.target.dataset.i;if(!i)return;if(i==9){s.storm=-1;s.froz=null;s.lost=s.disc=0;s.mains=1;s.gfail=s.gtrip=0;for(const p of s.p){p.trip=p.clog=p.fail=p.lowT=0;p.hoa='A'}}else FA[i][2]();ui()};
 const pumpRows=()=>$('pumps').innerHTML=s.p.map((_,i)=>i).map(i=>`<div class="pump"><div><b>P${i+1}</b> <small id="ps${i}"></small></div><div class="seg" role="group" aria-label="P${i+1} selector">${[['H','Hand'],['O','Off'],['A','Auto']].map(([v,n])=>`<button data-p="${i}" data-h="${v}">${n}</button>`).join('')}</div><div class="seg"><button class="f" data-p="${i}" data-x="trip">Trip</button><button class="f" data-p="${i}" data-x="clog">Block</button></div></div>`).join('');
 $('pumps').onclick=e=>{const b=e.target.dataset;if(!b.p)return;const p=s.p[b.p];if(b.h)p.hoa=b.h;else{p[b.x]=p[b.x]?0:1;if(b.x=='clog'&&!p.clog)p.fail=p.lowT=0}ui()};
 $('ack').onclick=()=>{log.forEach(a=>a.ack=1);ui()};
 const copy=(b,tx)=>{const o=b.dataset.o||(b.dataset.o=b.textContent);navigator.clipboard.writeText(tx).then(()=>b.textContent='Copied',()=>b.textContent='Copy blocked by browser').then(()=>setTimeout(()=>b.textContent=o,1600))};
-$('csv').onclick=e=>copy(e.target,'sim_time_s,level_m,lt101_m,inflow_lps,pumped_lps,power_kw\n'+view().map(r=>r.map(x=>+x.toFixed(3)).join(',')).join('\n'));
+$('csv').onclick=e=>copy(e.target,'sim_time_s,level_m,lt101_m,inflow_lps,pumped_lps,power_kw,current_a\n'+view().map(r=>r.map(x=>+x.toFixed(3)).join(',')).join('\n'));
 $('cst2').onclick=e=>copy(e.target,$('st').textContent);
+// PLC project pack: every list is built from the station design
+const nice=x=>{const e=Math.pow(10,Math.floor(Math.log10(x)));return [1,1.5,2,2.5,3,4,5,6,8,10].map(k=>k*e).find(k=>k>=x-1e-9)};
+const pack=c=>{const g=c.g,a=c.area,P=c.pre,v=c.vfd,gen=c.gen,pn=i=>a+i,W=s.p.map((_,i)=>i+1),q=c.qd<30?1:0;
+ const LR=Math.ceil(c.depth+.5),FR=nice(1.25*Math.max(cap(c,c.N),c.qd)),PR=nice(g.H0*9.81*1.1),AR=nice(g.fla*1.5),KR=nice(g.mel*c.N*1.2),lt=`LT-${pn(1)}`,ft=`FIT-${pn(1)}`,hh=`LSHH-${pn(1)}`,ll=`LSLL-${pn(1)}`;
+ // I/O: tag, plc tag, description, type, signal, range, normal state or note
+ const io=[];const add=(t,n,d,ty,sg,r,nt)=>io.push({t,n:P+'_'+n,d,ty,sg,r,nt});
+ for(const i of W){const p=`P-${pn(i)}`,k=`P${pn(i)}`;
+  add(p,k+'_Running',`Pump ${i} running`,'DI','24 VDC','',v?'From VFD run relay':'From contactor auxiliary');
+  add(p,k+'_InAuto',`Pump ${i} selector in Auto`,'DI','24 VDC','','Closed in Auto');
+  add(p,k+'_InHand',`Pump ${i} selector in Hand`,'DI','24 VDC','','Closed in Hand');
+  add(p,k+'_Healthy',`Pump ${i} ${v?'VFD':c.starter=='soft'?'soft starter':'overload'} healthy`,'DI','24 VDC','','Fail-safe: opens on fault');
+  add(p,k+'_WindingOK',`Pump ${i} motor winding temperature healthy`,'DI','24 VDC','','Fail-safe: opens on high temperature');
+  add(p,k+'_SealLeak',`Pump ${i} seal leak detected`,'DI','24 VDC','','From leak relay, closed on leak');
+  add(p,k+'_IsolatorOn',`Pump ${i} isolator closed`,'DI','24 VDC','','Closed when isolator is on');
+  add(p,k+'_RunCmd',`Pump ${i} run command`,'DO','24 VDC relay','','Off when PLC stops');
+  add(p,k+'_ResetCmd',`Pump ${i} fault reset`,'DO','24 VDC relay','','Pulse');
+  add(p,k+'_Amps',`Pump ${i} motor current`,'AI','4-20 mA',`0-${AR} A`,'');
+  if(v){add(p,k+'_SpeedFb',`Pump ${i} speed feedback`,'AI','4-20 mA','0-100 %','');add(p,k+'_SpeedRef',`Pump ${i} speed reference`,'AO','4-20 mA','0-100 %','')}}
+ add(lt,`LT${pn(1)}_Level`,'Wet well level','AI','4-20 mA',`0-${LR} m`,'Below 3.6 mA or above 21 mA is a signal fault');
+ add(ft,`FIT${pn(1)}_Flow`,'Discharge flow','AI','4-20 mA',`0-${FR} L/s`,'');
+ add(`PIT-${pn(1)}`,`PIT${pn(1)}_Press`,'Discharge pressure','AI','4-20 mA',`0-${PR} kPa`,'');
+ add(`JT-${pn(1)}`,`JT${pn(1)}_Power`,'Station power','AI','4-20 mA',`0-${KR} kW`,'Or read from the power meter over the network');
+ add(hh,`LSHH${pn(1)}_OK`,'High-high float, level normal','DI','24 VDC','',`Fail-safe: opens at ${f(g.HH,2)} m. Invert in PLC`);
+ add(ll,`LSLL${pn(1)}_OK`,'Low-low float, level normal','DI','24 VDC','',`Fail-safe: opens at ${f(g.LL,2)} m. Invert in PLC. Also stops pumps by hardwire`);
+ add('PNL','Mains_OK','Mains voltage and phase healthy','DI','24 VDC','','Fail-safe: opens on fault');
+ add('PNL','UPS_OK','Control UPS healthy','DI','24 VDC','','Fail-safe: opens on fault');
+ add('PNL','SurgeProt_OK','Surge protector healthy','DI','24 VDC','','Fail-safe: opens on fault');
+ add('PNL','Door_Closed','Kiosk door closed','DI','24 VDC','','Intrusion alarm');
+ add('PNL','Beacon_Cmd','Alarm beacon','DO','24 VDC relay','','');
+ if(gen){add('ATS','ATS_OnMains','Transfer switch on mains','DI','24 VDC','','');add('ATS','ATS_OnGen','Transfer switch on generator','DI','24 VDC','','');
+  add('GEN','Gen_Running','Generator running','DI','24 VDC','','');add('GEN','Gen_OK','Generator healthy','DI','24 VDC','','Fail-safe: opens on fault');add('GEN','Gen_FuelOK','Generator fuel level normal','DI','24 VDC','','Fail-safe: opens on low fuel');
+  add('GEN','Gen_StartCmd','Generator start request','DO','24 VDC relay','','Skip if the transfer switch starts it')}
+ const size={DI:16,DO:16,AI:8,AO:4},sum=[];let slot=1;
+ for(const ty of ['DI','DO','AI','AO']){const l=io.filter(x=>x.ty==ty);if(!l.length)continue;const m=Math.ceil(l.length*1.2/size[ty]);l.forEach((x,i)=>x.ad=`Slot ${slot+Math.floor(i/size[ty])}, ch ${i%size[ty]}`);sum.push([ty,l.length,m,m*size[ty],size[ty]]);slot+=m}
+ const IO=['DI','DO','AI','AO'].flatMap(ty=>io.filter(x=>x.ty==ty)).map(x=>[x.t,x.n,x.d,x.ty,x.sg,x.r,x.ad,x.nt]);
+ // tags
+ const T=io.map(x=>{const an=x.ty[0]=='A';return [x.n,an?'REAL':'BOOL',x.d,an?x.r.split(' ')[1]:'',x.r.split(' ')[0]||'','I/O',x.ty[1]=='I'?'Read':'Read',an||/Running|RunCmd/.test(x.n)?'Yes':'No','']});
+ const tag=(n,ty,d,u,r,src,ac,hs,iv='')=>T.push([P+'_'+n,ty,d,u,r,src,ac,hs,iv]);
+ for(const [k,n] of spl(c))tag('SP_'+(k=='stop'?'Stop':k=='assist'?'Assist':k=='high'?'High':'Start'+k.slice(5)),'REAL',n+(k=='high'?'':' level'),'m',`0-${LR}`,'Setpoint','Read/write','Changes',f(c[k],2));
+ if(v){tag('SP_Target','REAL','VFD level target','m',`0-${LR}`,'Setpoint','Read/write','Changes',f(c.target,2));tag('SP_MinSpeed','REAL','VFD minimum speed','%','50-95','Setpoint','Read/write','Changes',f(c.minspd,0));tag('Kp','REAL','Level controller gain','% per m','','Setpoint','Read/write','Changes','40');tag('Ti','REAL','Level controller integral time','s','','Setpoint','Read/write','Changes','120')}
+ if(gen)tag('SP_GenMaxPumps','INT','Pumps allowed on generator','',`1-${c.N}`,'Setpoint','Read/write','Changes',String(c.gmax));
+ if(c.dump)tag('PumpDown_Enable','BOOL','Pump down before peak price','','','Setpoint','Read/write','Changes','TRUE');
+ tag('Req','INT','Pumps requested','',`0-${c.N}`,'Logic','Read','Yes');tag('Lead','INT','Lead pump number','',`1-${c.N}`,'Logic','Read','No');tag('LevelValid','BOOL','Level signal trusted','','','Logic','Read','Yes');tag('Backup','BOOL','Float backup control pumping','','','Logic','Read','Yes');tag('LT_Reset','BOOL','Reset level disagreement','','','Command','Write','Events');tag('Energy','REAL','Station energy total','kWh','','Logic','Read','Yes');tag('Volume','REAL','Pumped volume total','m³','','Logic','Read','Yes');
+ for(const i of W){const k=`P${pn(i)}`;tag(k+'_Avail','BOOL',`Pump ${i} available for auto`,'','','Logic','Read','No');tag(k+'_RunHours','REAL',`Pump ${i} run hours`,'h','','Logic','Read','Yes');tag(k+'_StartsHour','INT',`Pump ${i} starts in last hour`,'','','Logic','Read','Yes');tag(k+'_Reset','BOOL',`Pump ${i} fault reset request`,'','','Command','Write','Events')}
+ const sb=c.N>1?'Standby pump takes over':'No standby pump, level rises';
+ // alarms: tag, message, priority, trigger, delay s, consequence, response
+ const A=[];const al=(n,m,p,tr,d,co,re)=>{A.push([P+'_ALM_'+n,m,p,tr,d,co,re]);tag('ALM_'+n,'BOOL','Alarm: '+m,'','','Alarm','Read','Events')};
+ al('HighHigh',`Wet well high-high float ${hh}`,'Critical',`Float operates at ${f(g.HH,2)} m`,2,`Spill at ${f(c.depth,2)} m`,'Check pumps are running. Send crew and arrange tanker or bypass');
+ al('Mains','Mains power lost','Critical','Mains_OK is off',5,gen?'Station depends on generator':'All pumps stopped, well filling',gen?'Confirm generator took over. Call utility':'Call utility. Arrange portable generator');
+ if(gen){al('GenFail','Generator failed to supply','Critical',`Mains lost and not on generator after ${c.gdelay+20} s`,0,'All pumps stopped, well filling','Send electrician. Arrange portable generator or tanker');al('GenFault','Generator fault','High','Gen_OK is off',2,'No standby supply','Inspect generator');al('GenFuel','Generator low fuel','High','Gen_FuelOK is off',10,'Generator may stop','Order fuel');al('OnGen','Station running on generator','Low','ATS_OnGen is on',5,`Limited to ${c.gmax} pump${c.gmax>1?'s':''}`,'Monitor level and fuel')}
+ al('High','Wet well high level','High',`Level at or above ${f(c.high,2)} m`,10,'Less time before spill','Check inflow, pump status and flow');
+ al('LowLow',`Wet well low-low float ${ll}`,'High',`Float operates at ${f(g.LL,2)} m`,2,'Pumps may run dry','Check level signal and stop level');
+ al('LT_Fault',`${lt} signal fault`,'High','Below 3.6 mA or above 21 mA',3,'Station runs on floats','Check transmitter, wiring and loop supply');
+ al('LT_Disagree',`${lt} disagrees with floats`,'High','High float on with level below high alarm, or low float on with level above stop',0,'Station runs on floats','Compare with a manual dip. Clean sensor, then reset');
+ for(const i of W){const k=`P${pn(i)}`,p=`P-${pn(i)}`;al(k+'_Fault',`${p} tripped`,'High','Healthy or winding contact opens',1,sb,'Check trip cause before reset');al(k+'_FailStart',`${p} failed to run`,'High','Run command without running feedback',v||c.starter=='soft'?15:5,sb,'Check starter, isolator and control supply');al(k+'_LowFlow',`${p} running with low flow`,'High','Flow below half of expected for the running pumps and speed',60,'Pump blocked. '+sb,'Lift and clear pump, inspect check valve');al(k+'_Seal',`${p} seal leak`,'Low','SealLeak is on',10,'Motor damage if ignored','Plan seal repair');al(k+'_Starts',`${p} too many starts`,'Low','More than 6 starts in 1 hour',0,'Starter and motor wear','Check start and stop levels, check valve leakage')}
+ al('UPS','Control UPS fault','High','UPS_OK is off',10,'Control lost on next power cut','Replace battery or UPS');al('Surge','Surge protector failed','Low','SurgeProt_OK is off',10,'No surge protection','Replace module');al('Door','Kiosk door open','Low','Door_Closed is off',60,'Security','Confirm who is on site');
+ // tests: section, test, method, expected
+ const X=[];const t=(s,n,m,e)=>X.push([X.length+1,s,n,m,e,'','','','']);
+ t('Before power','Drawings and labels','Compare panel, cables and tags with the I/O list','All match');t('Before power','Insulation and earth tests','Test motors and cables with drives and electronics disconnected','Within project specification');
+ t('Before power','Motor protection settings','Compare with motor nameplates',`Set to nameplate current. This design estimates ${f(g.fla,1)} A at ${c.volts} V`);
+ t('Inputs and outputs','Digital inputs','Operate each device in the field, not at the terminals',`${io.filter(x=>x.ty=='DI').length} inputs change in PLC and SCADA`);t('Inputs and outputs','Fail-safe inputs','Lift one wire on each input marked fail-safe','Matching alarm appears');t('Inputs and outputs','Digital outputs','Force each output with pumps isolated',`${io.filter(x=>x.ty=='DO').length} outputs operate the right device. Remove all forces after`);
+ for(const x of io.filter(x=>x.ty=='AI'&&!/^P-/.test(x.t))){const [r,u]=x.r.split(' '),hi=+r.slice(2);t('Inputs and outputs',`${x.t} loop check`,'Inject 4, 12 and 20 mA',`Reads 0, ${+(hi/2).toFixed(2)} and ${hi} ${u}`)}
+ for(const i of W)t('Pumps',`P-${pn(i)} rotation and run`,'Run in Hand, then Off, then Auto',`Correct rotation. Current at or below ${f(g.fla,1)} A nameplate estimate. Flow near ${f(cap(c,1),q)} L/s alone`);
+ for(let i=1;i<=c.N;i++)t('Level control',`Start ${ORD[i-1]} pump`,`Raise level or simulate ${lt} to ${f(c['start'+i],2)} m`,`${i} pump${i>1?'s':''} running, at least 10 s between starts`);
+ if(c.N>1)t('Level control','Stop assist pumps',`Lower level to ${f(c.assist,2)} m`,v?'One pump running. Assist pumps may stop sooner if held at minimum speed for 2 min':'One pump running');
+ t('Level control','Stop all pumps',`Lower level to ${f(c.stop,2)} m`,'All pumps stopped');
+ if(v)t('Level control','VFD level control',`Hold steady inflow between ${f(cap(c,1)*.5,q)} and ${f(cap(c,1)*.9,q)} L/s`,`Level settles near ${f(c.target,2)} m without hunting. Speed never below ${c.minspd}%`);
+ if(c.N>1)t('Level control','Lead rotation',`Run ${c.N+1} pump-down cycles`,'Lead pump changes after each cycle');
+ t('Faults',c.N>1?'Pump trip takeover':'Pump trip','Trip the running pump',c.N>1?'Alarm. Next pump starts without operator action':'Alarm. No standby pump, level rises');
+ t('Faults','High level alarm',`Simulate ${f(c.high,2)} m for 10 s`,'High level alarm');
+ t('Faults',`${lt} signal lost`,'Disconnect the loop','Signal fault alarm. Station changes to float control');t('Faults',`${lt} frozen`,`Hold signal at ${f((c.stop+c.start1)/2,2)} m, then lift the high float`,'Disagreement alarm. All allowed pumps start in turn, 10 s apart');
+ t('Faults','Float backup stop','Still on floats, operate the low float','All pumps stop');t('Faults','Return from floats','Restore the signal, press reset','Level control resumes, alarms clear');
+ if(gen){t('Power','Mains failure','Open the incoming supply with pumps running',`Generator supplies in about ${c.gdelay} s. No more than ${c.gmax} pump${c.gmax>1?'s':''}, starts at least 10 s apart`);t('Power','Generator load','Run allowed pumps on generator',`Voltage dip on starting acceptable (estimate ${f(g.dip*100)}%). Generator within ${c.gkva} kVA`);t('Power','Mains return','Close the incoming supply','Transfers back after 5 min. Pumps restart in turn')}
+ else t('Power','Mains failure and return','Open then close the incoming supply','Alarm on loss. Pumps restart in turn, at least 10 s apart');
+ if(c.dump)t('Power','Pump down before peak price',`Set clock to 30 min before ${c.pkS}:00`,`Level pulled down before ${c.pkS}:00, start levels raised until ${c.pkE}:00`);
+ t('Handover','Setpoints saved','Power the PLC off and on','Setpoints match the tag list');t('Handover','Alarm call-out','Raise one critical alarm','Reaches SCADA and the on-call person');t('Handover','Backups','Save final PLC, HMI, VFD and network settings','Copies handed to owner');
+ return{sum,
+  io:{n:'I/O list',h:['Device','PLC tag','Description','Type','Signal','Range','Suggested point','Wiring note'],w:[12,30,42,8,16,16,18,52],r:IO},
+  tags:{n:'Tags',h:['Tag','Data type','Description','Unit','Range','Source','SCADA access','Log','Initial value'],w:[32,11,44,10,12,12,14,10,13],r:T},
+  alarms:{n:'Alarms',h:['Alarm tag','Message','Priority','Trigger','Delay, s','Consequence','Operator response'],w:[32,42,10,48,10,34,52],r:A},
+  tests:{n:'Commissioning tests',h:['No.','Stage','Test','Method','Expected result','Result','Tested by','Date','Comments'],w:[6,18,28,46,56,11,16,13,30],r:X}}};
+const esc=x=>String(x).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+let tab='io',pk;const drawPack=()=>{pk=pack(c);const p=pk[tab],cut=tab=='tests'?5:99;press($('ptabs'),b=>b.dataset.v==tab);
+ $('psum').innerHTML=pk.sum.map(([t,n,m,tot,sz])=>`<div><b>${n}</b><span>${{DI:'digital inputs',DO:'digital outputs',AI:'analogue inputs',AO:'analogue outputs'}[t]}, ${m} × ${sz}-channel</span></div>`).join('')+`<div><b>${pk.tags.r.length}</b><span>tags</span></div><div><b>${pk.alarms.r.length}</b><span>alarms</span></div>`;
+ const nm=tab=='tests'?2:tab=='io'?1:0;$('ptab').innerHTML=`<thead><tr>${p.h.slice(0,cut).map((x,i)=>`<th class="${i==nm?'name':''}">${x}</th>`).join('')}</tr></thead><tbody>${p.r.map(r=>`<tr>${r.slice(0,cut).map((x,i)=>`<td class="${i==nm?'name':''}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody>`};
+$('ptabs').onclick=e=>{if(e.target.dataset.v){tab=e.target.dataset.v;drawPack();$('pscroll').scrollTop=0}};
+$('pcopy').onclick=e=>copy(e.target,[pk[tab].h,...pk[tab].r].map(r=>r.join('\t')).join('\n'));
+const lib=()=>window.ExcelJS?Promise.resolve():new Promise((y,n)=>{const e=document.createElement('script');e.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';e.onload=y;e.onerror=()=>{e.remove();n(Error('lib'))};document.head.append(e)});
+const workbook=async()=>{await lib();const k=pack(c),wb=new ExcelJS.Workbook(),thin={style:'thin',color:{argb:'FFD9CFC6'}},head=r=>r.eachCell(x=>{x.font={bold:true,color:{argb:'FFFFFFFF'}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF3D2C23'}};x.alignment={vertical:'middle',wrapText:true}});
+ const o=wb.addWorksheet('Overview');o.columns=[{width:36},{width:24},{width:60}];o.addRow([`${c.pre} pump station project pack`]).font={bold:true,size:18};o.addRow(['Draft from the pump station simulator. Check every line against the project design before use.']).font={italic:true};o.addRow([]);
+ const sec=(t,rows)=>{head(o.addRow([t,'','']));rows.forEach(r=>{const x=o.addRow(r);x.getCell(2).alignment={horizontal:'left'};x.getCell(3).alignment={wrapText:true}});o.addRow([])};
+ sec('Station',[['Wet well',c.shape=='rect'?`${c.len} × ${c.wid} m`:`${c.dia} m diameter`],['Depth to spill level, m',c.depth],['Pumps',c.N],['Duty per pump',`${c.qd} L/s at ${c.hd} m`],['Rising main',`${c.dm} mm, ${c.lm} m`],['Average inflow, L/s',c.avg],['Extra storm inflow, L/s',c.storm]]);
+ sec('Electrical',[['Supply, V',c.volts],['Motor size, kW',c.g.mkw,'Estimated from the duty point. Confirm with the pump supplier'],['Motor full load current, A',+f(c.g.fla,1),'Estimated. Use the nameplate'],['Starting method',c.vfd?'VFD':c.starter=='soft'?'Soft starter':'Direct on line'],['Generator',c.gen?`${c.gkva} kVA, ${c.gmax} pump(s) allowed`:'None']]);
+ sec('I/O count',k.sum.map(([t,n,m,tot,sz])=>[t,n,`${m} × ${sz}-channel module, ${tot-n} spare`]));
+ for(const id of ['io','tags','alarms','tests']){const d=k[id],w=wb.addWorksheet(d.n.replace('/','-'),{views:[{state:'frozen',ySplit:1}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:1'}});w.columns=d.w.map(x=>({width:x}));head(w.addRow(d.h));
+  for(const r of d.r){const x=w.addRow(id=='tags'?r.map((v,i)=>i==8&&v!==''&&!isNaN(v)?+v:v):r);x.eachCell({includeEmpty:true},q=>{q.alignment={wrapText:true,vertical:'top',horizontal:'left'};q.border={bottom:thin}})}
+  w.autoFilter={from:{row:1,column:1},to:{row:1,column:d.h.length}};
+  if(id=='tests')for(let i=2;i<=d.r.length+1;i++)w.getCell(i,6).dataValidation={type:'list',allowBlank:true,formulae:['"Pass,Fail,N/A"']};}
+ return wb.xlsx.writeBuffer()};
+$('pxl').onclick=async e=>{const b=e.target,say=t=>$('pmsg').textContent=t;b.disabled=true;say('Building the workbook…');
+ try{const buf=await workbook(),name=`${c.pre}-project-pack.xlsx`,data=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  if(window.claude?.use){const d=await claude.use('downloads');if(!d)throw Error('nodl');await d.save({filename:name,data})}
+  else{const u=URL.createObjectURL(data),l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+  say(`${name} is ready.`)}catch(x){say(x.message=='lib'?'Could not load the Excel writer. Check your connection, or copy the tables instead.':x.message=='nodl'?'Downloads are not available in this view. Copy the tables instead.':'The file was not saved. You can try again, or copy the tables instead.')}b.disabled=false};
 // mimic
 const Y=L=>500-350/c.depth*L,m=$('mimic');let fs=17,phase=0,PX=[],XL=150,nar=false;
 const build=()=>{nar=m.clientWidth<560;fs=nar?(c.N>3?19:23):17;const ed=Math.sqrt(c.g.AREA*4/Math.PI);XL=Math.max(150,Math.min(150+(1-clamp((ed-1.5)/3.5,0,1))*110,425-c.N*52));
@@ -237,7 +387,7 @@ ${PX.map((x,i)=>`<path d="M${x} 440V126" stroke="#8c857c" stroke-width="${16*ks}
 <text id="ft" x="${nar?545:548}" y="${nar?166:160}" font-size="${fs}" fill="#fff"></text>
 <path d="M434 92V130L426 146H450L442 130V92Z" fill="#e9e3da"/><path id="beam" stroke="#f3e7bd" stroke-width="2" stroke-dasharray="3 7"/>
 <g><rect x="610" y="24" width="66" height="78" fill="#efe9df"/><rect x="660" y="24" width="16" height="78" fill="#c5bcae"/><path d="M604 24H682L674 15H612Z" fill="#6b5a4e"/><rect x="620" y="36" width="30" height="20" fill="#2c3b3d"/><circle id="lamp" cx="635" cy="74" r="8"/></g>
-<text id="lt" x="${nar?592:594}" y="40" text-anchor="end" font-size="${fs+3}" fill="#241a15"></text><text id="lt2" x="${nar?592:594}" y="${nar?68:63}" text-anchor="end" font-size="${fs}" fill="#241a15"></text>
+<g id="gset"><path d="M588 74V60H596V74Z" fill="#6b5a4e"/><rect x="528" y="72" width="72" height="24" rx="3" id="gb"/><rect x="524" y="96" width="80" height="7" fill="#5a4a40"/><text id="gtx" x="564" y="90" text-anchor="middle" font-size="15"></text></g><text id="lt" x="${nar?592:594}" y="40" text-anchor="end" font-size="${fs+3}" fill="#241a15"></text><text id="lt2" x="${nar?592:594}" y="${nar?65:60}" text-anchor="end" font-size="${fs}" fill="#241a15"></text>
 <path id="rdl" stroke="#ff8a7a" stroke-width="3" stroke-dasharray="9 6"/><g id="marks"></g>`;marks()};
 let sig='';const marks=()=>{const it=[...spl(c).map(([k,n])=>[k,{stop:'Stop',assist:'Stop assist',high:'High alarm'}[k]||n.replace(' pump',''),c[k]]),['','High float',c.g.HH],['','Low float',c.g.LL]];if(c.vfd)it.push(['target','VFD target',c.target]);
  it.sort((a,b)=>a[2]-b[2]);let last=999;$('marks').innerHTML=it.map(([k,n,v])=>{const y=Y(v),ty=Math.min(y,last-fs-5);last=ty;return `<g ${k?`data-k="${k}" style="cursor:ns-resize;touch-action:none"`:''}><rect x="462" y="${ty-13}" width="250" height="26" fill="transparent"/><path d="M456 ${y}H484L500 ${ty}" fill="none" stroke="${k?'#fff':'#d9b79f'}" stroke-width="2"/>${k?`<rect x="500" y="${ty-9}" width="12" height="18" rx="2" fill="#fff"/>`:''}<text x="518" y="${ty+fs*.35}" font-size="${fs}" fill="${k?'#fff':'#f0d9c9'}">${n} ${f(v,2)}</text></g>`}).join('')};
@@ -256,32 +406,40 @@ const paint=dt=>{if(!paused&&!still)phase+=dt;const y=Y(s.L),set=(i,o)=>{const e
  set('flh',{opacity:s.q>.1?1:0,'stroke-dashoffset':-(phase*s.q/c.qd*49%26)});$('ft').textContent=f(s.q,dq())+' L/s pumped';
  set('beam',{d:`M438 146V${Math.max(y,146)}`});$('lt').textContent=s.lost?'LT-101 no signal':`LT-101 ${f(s.rd,2)} m`;
  for(const i of ['lt','lt2'])set(i,{fill:s.storm>=0?'#fff':'#241a15'});const off=!s.lost&&Math.abs(s.rd-s.L)>.05;$('lt2').textContent=off||s.lost?`True level ${f(s.L,2)} m`:'';set('rdl',{d:off?`M${XL} ${Y(s.rd)}H456`:''});
+ const gr=s.src=='gen',gb=s.gfail||s.gtrip;set('gset',{opacity:c.gen?1:0});set('gb',{fill:gb?'#d63a2a':gr?'#fff':'#7d756c'});set('gtx',{fill:gr&&!gb?'#241a15':'#fff'});$('gtx').textContent=gb?'Gen fail':gr?'Gen on':s.mains?'Gen':'Starting';
  set('lamp',{fill:log.some(a=>a.on)?'#d63a2a':'#7d756c'});const g=JSON.stringify([c.vfd,c.depth,...spl(c).map(x=>c[x[0]]),c.target]);if(g!=sig){sig=g;marks()}
  $('clock').textContent=hhmm(s.t)};
 // panels
 let last='';const ui=()=>{press($('faults'),b=>b.dataset.i!=9&&!!FA[b.dataset.i][1]());
  $('pumps').querySelectorAll('button').forEach(b=>{const p=s.p[b.dataset.p];b.setAttribute('aria-pressed',b.dataset.h?p.hoa==b.dataset.h:!!p[b.dataset.x])});
- s.p.forEach((p,i)=>$('ps'+i).textContent=`${f(p.kw,1)} kW, ${p.st.length} starts/h`);
+ s.p.forEach((p,i)=>$('ps'+i).textContent=`${f(p.kw,1)} kW, ${f(p.a||0)} A, ${p.st.length} starts/h`);
  $('innow').textContent=`${f(s.qin,dq())} L/s arriving now, following a daily pattern`;
- $('kpis').innerHTML=[[f(s.kw,1)+' kW','power now'],[s.vout>1?f(s.kwh/s.vout,3):'0','kWh per m³ pumped'],[f(s.vout),'m³ pumped since 05:00 start'],[s.p.reduce((a,p)=>a+p.n,0),'pump starts since 05:00 start'],[f(s.spill,1),'m³ spilled']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ $('kpis').innerHTML=[[f(s.kw,1)+' kW','power now'],[f(s.amps)+' A','current now, highest '+f(s.maxA)+' A'],['$'+f(s.cost,2),'mains energy since 05:00 start'],[s.vout>1?f(s.kwh/s.vout,3):'0','kWh per m³ pumped'],[f(s.vout),'m³ pumped since 05:00 start'],[s.p.reduce((a,p)=>a+p.n,0),'pump starts since 05:00 start'],[f(s.spill,1),'m³ spilled']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
  const h=log.slice(0,12).map(a=>`<tr class="${a.on?'on':''}"><td>${hhmm(a.t)}</td><td>${a.tx}</td><td>${['','Critical','High','Low'][a.pr]}</td><td>${a.on?(a.ack?'Active, acknowledged':'Active'):(a.ack?'Cleared':'Cleared, not acknowledged')}</td></tr>`).join('')||'<tr><td colspan="4">No alarms yet. Try blocking a pump or freezing the level signal.</td></tr>';if(h!=last)$('alarms').innerHTML=last=h};
 const view=()=>tr.filter(r=>r[0]>s.t-win*3600);
 const hov={};
 const plot=(id,ht,max,ticks,ser,ref,tip)=>{const el=$(id),W=el.clientWidth,l=30,r=ref.length?92:10,v=view();if(W<50||v.length<2)return;const t1=s.t,t0=t1-win*3600,X=t=>l+(t-t0)/(t1-t0)*(W-l-r),YY=q=>ht-22-q/max*(ht-32),st=Math.max(1,Math.floor(v.length/500));
+ let sh='';if(id=='c3'&&c.pkS!=c.pkE)for(let d=Math.floor(t0/86400)-1;d<=t1/86400;d++){const a=Math.max(t0,d*86400+c.pkS*3600),b=Math.min(t1,d*86400+(c.pkE>c.pkS?c.pkE:c.pkE+24)*3600);if(b>a)sh+=`<rect x="${X(a)}" y="8" width="${X(b)-X(a)}" height="${ht-30}" fill="var(--out)" opacity=".16"/>`}
  const path=k=>'M'+v.filter((_,i)=>i%st==0||i==v.length-1).map(q=>X(q[0]).toFixed(1)+' '+YY(q[k]).toFixed(1)).join('L');
- const dt=win<=2?1800*win/ (win==1?2:1):win*600,stp=W<500?dt*2:dt;let g='';for(const k of ticks)g+=`<path d="M${l} ${YY(k)}H${W-r}" stroke="var(--rule)"/><text x="${l-6}" y="${YY(k)+4}" text-anchor="end">${k}</text>`;
+ const dt=win<=2?1800*win/ (win==1?2:1):win*600,stp=W<500?dt*2:dt;let g=sh;for(const k of ticks)g+=`<path d="M${l} ${YY(k)}H${W-r}" stroke="var(--rule)"/><text x="${l-6}" y="${YY(k)+4}" text-anchor="end">${k}</text>`;
  for(let t=Math.ceil(t0/stp)*stp;t<=t1;t+=stp)if(X(t)>l+14&&X(t)<W-r-10)g+=`<text x="${X(t)}" y="${ht-2}" text-anchor="middle">${hhmm(t)}</text>`;
  for(const [n,q] of ref)g+=`<path d="M${l} ${YY(q)}H${W-r}" stroke="var(--mute)" stroke-dasharray="4 5"/><text x="${W-r+6}" y="${YY(q)+4}">${n}</text>`;
  for(const [k,col] of ser)g+=`<path d="${path(k)}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
  let tp='';if(hov[id]!=null){const t=t0+(clamp(hov[id],l,W-r)-l)/(W-l-r)*(t1-t0),q=v.reduce((a,b)=>Math.abs(b[0]-t)<Math.abs(a[0]-t)?b:a),x=X(q[0]);g+=`<path d="M${x} 6V${ht-22}" stroke="var(--ink)"/>`+ser.map(([k,col])=>`<circle cx="${x}" cy="${YY(q[k])}" r="4" fill="${col}" stroke="var(--bg)" stroke-width="2"/>`).join('');tp=`<div class="tip" style="${x>W/2?`right:${W-x+10}px`:`left:${x+10}px`}">${hhmm(q[0])}<br>${tip(q)}</div>`}
- el.innerHTML=`<svg height="${ht}" viewBox="0 0 ${W} ${ht}" role="img" aria-label="${id=='c1'?'Level':'Flow'} trend">${g}</svg>${tp}`};
+ el.innerHTML=`<svg height="${ht}" viewBox="0 0 ${W} ${ht}" role="img" aria-label="${{c1:'Level',c2:'Flow',c3:'Power'}[id]} trend">${g}</svg>${tp}`};
 const charts=()=>{plot('c1',240,c.depth*1.02,Array.from({length:Math.floor(c.depth/(c.depth>7?2:1))+1},(_,i)=>i*(c.depth>7?2:1)),[[1,'var(--in)']],[['Stop',c.stop],['Start 1st',c.start1],['High',c.high],['Spill',c.depth]],q=>`Level ${f(q[1],2)} m`+(Math.abs(q[1]-q[2])>.05?`<br>LT-101 ${f(q[2],2)} m`:''));
- const mx=Math.max(5,...view().map(r=>Math.max(r[3],r[4]))),e=Math.pow(10,Math.floor(Math.log10(mx/4))),sg=[1,2,5,10].map(x=>x*e).find(x=>mx/x<=5)||10*e,top=Math.ceil(mx/sg)*sg;plot('c2',220,top,Array.from({length:Math.round(top/sg)+1},(_,i)=>+(i*sg).toFixed(2)),[[3,'var(--in)'],[4,'var(--out)']],[],q=>`Inflow ${f(q[3],dq())} L/s<br>Pumped ${f(q[4],dq())} L/s`)};
-for(const id of ['c1','c2']){$(id).onpointermove=e=>{hov[id]=e.clientX-$(id).getBoundingClientRect().left;charts()};$(id).onpointerleave=()=>{hov[id]=null;charts()}}
+ const ax=mx=>{const e=Math.pow(10,Math.floor(Math.log10(mx/4))),sg=[1,2,5,10].map(x=>x*e).find(x=>mx/x<=5)||10*e,top=Math.ceil(mx/sg)*sg;return[top,Array.from({length:Math.round(top/sg)+1},(_,i)=>+(i*sg).toFixed(2))]},v=view();
+ plot('c2',220,...ax(Math.max(5,...v.map(r=>Math.max(r[3],r[4])))),[[3,'var(--in)'],[4,'var(--out)']],[],q=>`Inflow ${f(q[3],dq())} L/s<br>Pumped ${f(q[4],dq())} L/s`);
+ plot('c3',180,...ax(Math.max(2,...v.map(r=>r[5]))),[[5,'var(--in)']],[],q=>`${f(q[5],1)} kW, ${f(q[6]||0)} A`)};
+for(const id of ['c1','c2','c3']){$(id).onpointermove=e=>{hov[id]=e.clientX-$(id).getBoundingClientRect().left;charts()};$(id).onpointerleave=()=>{hov[id]=null;charts()}}
 // 24 h comparison
-const compare=()=>{const r=[0,1].map(vfd=>{const q=newState(0,c.stop+.3*(c.start1-c.stop),c.N),k={...c,vfd};for(let i=0;i<86400;i++){if(i==50400&&$('cst').checked)q.storm=q.t;step(q,k)}return{e:q.kwh,u:q.vout>1?q.kwh/q.vout:999,n:q.p.reduce((a,p)=>a+p.n,0),m:q.maxL,s:q.spill}});
- const [a,b]=r,p=(b.u/a.u-1)*100;$('verdict').textContent=!(a.u<99&&b.u<99&&a.u>0)?'These pumps cannot move the water, so there is nothing to compare. See the station checks.':`With these settings the VFD uses ${f(Math.abs(p))}% ${p<0?'less':'more'} energy per m³ and makes ${b.n} pump starts instead of ${a.n}.`;
- $('cmp').innerHTML=[['Energy, kWh','e',0],['Pump starts','n',0],['Highest level, m','m',2],['Spilled, m³','s',1]].map(([n,k,d])=>{const mx=Math.max(a[k],b[k],1e-9);return `<div class="cmp"><h3>${n}</h3>`+r.map((x,i)=>`<span>${['Fixed speed','VFD'][i]}</span><div class="bar"><i style="width:${x[k]/mx*75}%"></i><span>${f(x[k],d)}</span></div>`).join('')+'</div>'}).join('')};
+const day=o=>{const k=mk({...c,...o}),q=newState(0,c.stop+.3*(c.start1-c.stop),c.N),st=$('cst').checked;for(let i=0;i<86400;i++){if(i==50400&&st)q.storm=q.t;step(q,k)}return{e:q.kwh,u:q.vout>1?q.kwh/q.vout:999,n:q.p.reduce((a,p)=>a+p.n,0),m:q.maxL,s:q.spill,c:q.cost,d:q.dm,a:q.maxA}};
+let job=0;const rest=()=>new Promise(r=>setTimeout(r,20));
+const compare=async()=>{const me=++job,a=day({vfd:0});await rest();if(me!=job)return;const b=day({vfd:1});await rest();if(me!=job)return;const z=day({dump:1-c.dump});if(me!=job)return;
+ const r=[a,b],p=(b.u/a.u-1)*100,ok=a.u<99&&b.u<99&&a.u>0,now=c.vfd?b:a,sv=c.dump?z.c-now.c:now.c-z.c;
+ $('verdict').textContent=!ok?'These pumps cannot move the water, so there is nothing to compare. See the station checks.':`With these settings the VFD uses ${f(Math.abs(p))}% ${p<0?'less':'more'} energy per m³ and makes ${b.n} pump starts instead of ${a.n}.`;
+ $('verdict2').textContent=!ok?'':c.pkS==c.pkE?'Set peak price hours to see what pumping down before peak is worth.':`Pumping down before peak ${c.dump?(Math.abs(sv)<.005?'changes nothing':sv>0?'saves':'costs an extra'):(Math.abs(sv)<.005?'would change nothing':sv>0?'would save':'would cost an extra')}${Math.abs(sv)<.005?'':` about $${f(Math.abs(sv),2)} a day`} with ${c.vfd?'VFD':'fixed speed'} control. The well only holds ${f(c.g.AREA*(c.high-.1-c.stop))} m³ between stop and high alarm.`;
+ $('cmp').innerHTML=[['Energy, kWh','e',0],['Energy cost, $','c',2],['Highest 15-minute demand, kW','d',1],['Highest current, A','a',0],['Pump starts','n',0],['Highest level, m','m',2],['Spilled, m³','s',1]].map(([n,k,d])=>{const mx=Math.max(a[k],b[k],1e-9);return `<div class="cmp"><h3>${n}</h3>`+r.map((x,i)=>`<span>${['Fixed speed','VFD'][i]}</span><div class="bar"><i style="width:${x[k]/mx*75}%"></i><span>${f(x[k],d)}</span></div>`).join('')+'</div>'}).join('')};
 $('cst').onchange=compare;
 const code=()=>`FUNCTION_BLOCK FB_PumpStation
 VAR_INPUT
@@ -289,7 +447,11 @@ VAR_INPUT
     SignalOK    : BOOL;                  (* analogue input healthy *)
     FloatHH     : BOOL;                  (* TRUE = level at or above high float *)
     FloatLL     : BOOL;                  (* TRUE = level at or below low float *)
-    PowerOK     : BOOL;
+    PowerOK     : BOOL;                  (* mains or generator supplying *)
+    OnGenerator : BOOL;                  (* transfer switch on generator *)
+    GenMaxPumps : INT := ${c.gmax};
+    PrePeak     : BOOL;                  (* pump down now, 30 min before peak price *)
+    PeakTime    : BOOL;                  (* peak price now, hold the level higher *)
     PumpAvail   : ARRAY[1..${c.N}] OF BOOL;   (* in Auto and no trip or low-flow fault *)
     ResetLT     : BOOL;                  (* operator reset of LT disagreement *)
     CycleTime   : REAL := 0.1;           (* task cycle, s *)
@@ -315,7 +477,7 @@ VAR
     Lead        : INT := 1;
     LevelValid, Backup, Staged, AtMin : BOOL;
     Integral    : REAL := 85.0;
-    Err         : REAL;
+    Err, Shift, StartLevel, Target : REAL;
     tStagger, tDestage : TON;
 END_VAR
 
@@ -331,16 +493,32 @@ LevelValid := SignalOK AND NOT AlmDisagree;
 AlmHigh    := SignalOK AND (Level >= SP_High);
 
 (* 2. How many pumps are wanted *)
+Shift  := 0.0;
+Target := SP_Target;
+IF PeakTime THEN
+    Shift  := MAX(0.0, SP_High - 0.1 - SP_Start[${c.N}]);
+    Target := SP_Target + Shift;
+ELSIF PrePeak THEN
+    Target := SP_Stop + 0.15 * (SP_Start[1] - SP_Stop);
+END_IF;
 Want := 0;
 IF LevelValid THEN
     Backup := FALSE;
     FOR i := 1 TO ${c.N} DO
-        IF Level >= SP_Start[i] THEN Want := i; END_IF;
+        StartLevel := SP_Start[i] + Shift;
+        IF PrePeak AND NOT PeakTime AND (i = 1) THEN
+            StartLevel := SP_Stop + 0.3 * (SP_Start[1] - SP_Stop);
+        END_IF;
+        IF Level >= StartLevel THEN Want := i; END_IF;
     END_FOR;
 ELSE
     IF FloatHH THEN Backup := TRUE;  END_IF;
     IF FloatLL THEN Backup := FALSE; END_IF;
     IF Backup THEN Want := ${c.N}; ELSE Req := 0; END_IF;
+END_IF;
+IF OnGenerator THEN
+    Want := MIN(Want, GenMaxPumps);
+    Req  := MIN(Req, GenMaxPumps);
 END_IF;
 
 (* 3. Start one pump at a time, 10 s apart *)
@@ -363,7 +541,7 @@ IF Req = 0 THEN
     SpeedRef := 0.0;
     Integral := 85.0;
 ELSIF UseVFD AND LevelValid THEN
-    Err      := Level - SP_Target;
+    Err      := Level - Target;
     Integral := LIMIT(MinSpeed, Integral + Kp * Err * CycleTime / Ti, 100.0);
     SpeedRef := LIMIT(MinSpeed, Integral + Kp * Err, 100.0);
 ELSE
@@ -392,10 +570,10 @@ FOR i := 0 TO ${c.N-1} DO
 END_FOR;
 
 END_FUNCTION_BLOCK`;
-if(!ok0(c)){c={...DEF};s=null}c=mk(c);if(!s||s.p.length!=c.N)restart();fields();pumpRows();$('st').textContent=code();sync();build();ui();charts();compare();
+if(c.gmax>c.N)c.gmax=c.N;if(!ok0(c)||eleBad(c)||!/^[A-Z][A-Z0-9_]{0,11}$/.test(c.pre)||!Number.isInteger(c.area)){c={...DEF};s=null}c=mk(c);if(!s||s.p.length!=c.N||s.src==null)restart();fields();pumpRows();$('st').textContent=code();sync();build();ui();charts();compare();
 let bw=m.clientWidth;const ro=new ResizeObserver(()=>{if(m.clientWidth!=bw){bw=m.clientWidth;build()}charts()});ro.observe(m);
 let pt=0,acc=0,ut=0;const frame=t=>{const dt=clamp((t-pt)/1000,0,.1);pt=t;if(!paused){acc+=dt*rate;while(acc>=1){tick();acc--}}paint(dt);if(t-ut>250){ut=t;ui();if(!paused)charts()}requestAnimationFrame(frame)};requestAnimationFrame(frame);
-window.__sim={get s(){return s},get c(){return c},run(n){while(n--)tick()},log:()=>log};
+window.__sim={get s(){return s},get c(){return c},run(n){while(n--)tick()},log:()=>log,pack:()=>pack(c),day,workbook};
 };
 const h=window.claude?.hot;h?.ready?h.ready(start):start(h?.data??{});
 }
