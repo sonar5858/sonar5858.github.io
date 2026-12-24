@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Treatment plant builder</title>
+<meta name="claude:search" content="Interactive wastewater treatment plant simulator. Add, remove, bypass and reorder more than 25 process steps, from screens and aeration to membranes and UV, plus a sludge line. The water changes colour as it gets cleaner, and the page shows effluent quality against limits, energy, sludge, cost, suggested changes and instruments. Also known as a mix and match sewage treatment process designer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141a1b);--ink:light-dark(#122429,#edf2f0);--mute:light-dark(#54666a,#a9b8b8);--rule:light-dark(#d5d9d2,#39484a);--soft:light-dark(#efece2,#1d2627);--bar:light-dark(#007fa3,#2f9bb3);--bad:light-dark(#b8321a,#ff9a80);--ok:light-dark(#0b6b4f,#7fd4b0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2{font-weight:600;line-height:1.05;margin:0;letter-spacing:-.01em}h1{font-size:34px}h2{font-size:32px}h3{font-size:18px;font-weight:600;margin:0 0 8px}p{margin:8px 0;max-width:68ch}
+.w{max-width:1240px;margin:auto}.band{padding:clamp(28px,4vw,52px) max(4vw,16px)}.soft{background:var(--soft)}
+.hero{background:#12485a;color:#f4f8f5;padding:20px max(4vw,16px) 30px;--rule:#4a7d8c;--mute:#c2dade;--soft:#1f5b6e;--bad:#ffb8a2;--ok:#a8ecd0;--ink:#f4f8f5}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}.head h2,.head h1{margin-right:auto}
+button,select,input[type=number]{font:inherit;color:inherit;min-height:44px;border:1px solid var(--rule);background:transparent;border-radius:6px;padding:6px 14px}
+select option{color:#122429;background:#fff}button{cursor:pointer;font-weight:500}button:hover{background:color-mix(in srgb,currentColor 10%,transparent)}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:#e4572e;border-color:#e4572e;color:#fff}.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}.main:hover{background:var(--ink);opacity:.88}
+:focus-visible{outline:3px solid #f08a5d;outline-offset:2px}
+.verdict{font-size:20px;font-weight:600;margin:14px 0 0;display:flex;flex-wrap:wrap;gap:4px 18px}.verdict span{font-weight:400;color:var(--mute);font-size:16px}
+.train{display:flex;align-items:flex-start;flex-wrap:wrap;row-gap:14px;margin:14px 0 6px}
+.t{position:relative;width:122px;flex:none;border:0;padding:0;background:none!important;color:inherit;text-align:center;font-size:14px;line-height:1.2;font-weight:500;min-height:0;border-radius:8px}
+.t svg{display:block;width:122px;height:94px;border-radius:8px}.t .nm{display:block;padding:5px 3px 0;min-height:39px}
+.t[aria-pressed=true]{color:inherit}.t[aria-pressed=true] svg{outline:3px solid #ff8a5f;outline-offset:-1px}.t.off svg{opacity:.32}.t.off .nm{text-decoration:line-through}
+.t .bdg{position:absolute;top:4px;right:4px;background:#e4572e;color:#fff;border-radius:12px;font-size:13px;font-weight:700;width:24px;height:24px;line-height:24px}
+.t.loop::after{content:'';position:absolute;left:-14px;right:-14px;top:97px;height:3px;background:#c98f58}.t.loop.a::after{left:20px}.t.loop.z::after{right:20px}.t.loop .nm{padding-top:9px}
+.t.drag{opacity:.4}
+.plus{width:28px;height:94px;min-height:0;padding:0;border:0;position:relative;flex:none;font-size:19px;font-weight:600;color:#fff;border-radius:6px}
+.plus::before{content:'';position:absolute;left:0;right:0;top:51px;height:12px;background:var(--p,#7a6a50);z-index:0}
+.plus i{position:absolute;left:3px;top:14px;width:22px;height:22px;line-height:20px;border-radius:11px;background:#1f6478;font-style:normal}.plus:hover i,.plus.on i,.plus.over i{background:#e4572e}
+.end{width:96px;flex:none;font-size:14px;line-height:1.2;text-align:center;font-weight:500}.end svg{display:block;width:96px;height:94px;border-radius:8px}.end span{display:block;padding-top:5px}
+.cols{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+.pal h3{font-size:15px;color:var(--mute);font-weight:500;margin:12px 0 6px}.pal button{padding:6px 12px}
+.fld{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}.fld label{font-size:15px;display:flex;flex-direction:column;justify-content:flex-end}.fld input,.fld select{width:100%;margin-top:3px}
+.warn{color:var(--bad);font-weight:600}.note{color:var(--mute);font-size:15px}.err{color:var(--bad);font-weight:600;min-height:1.5em;margin:6px 0}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}th{color:var(--mute);font-weight:500;font-size:14px}.r td:not(:first-child),.r th:not(:first-child){text-align:right}
+.scroll{overflow-x:auto}.scroll .name{position:sticky;left:0;background:var(--bg);min-width:130px}.soft .scroll .name{background:var(--soft)}.lim input{width:88px;text-align:right;padding:4px 8px}.lim td{vertical-align:middle;padding-block:5px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:18px;margin:0 0 28px}.kp b{display:block;font-size:34px;line-height:1.1;font-weight:600}.kp span{color:var(--mute);font-size:15px}
+.bars div{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr);gap:12px;align-items:center;margin-bottom:7px;font-size:15px;line-height:1.2}.bars p{display:flex;gap:8px;align-items:center;margin:0;max-width:none}.bars i{height:16px;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}.bars .mk i{background:var(--ok)}
+.chart{position:relative}.chart svg{display:block;width:100%;overflow:visible}.chart text{font-size:13px;fill:var(--mute)}.tip{position:absolute;top:0;background:var(--ink);color:var(--bg);padding:5px 10px;border-radius:4px;font-size:14px;pointer-events:none;white-space:nowrap}
+.sug{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:10px}.sug li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.sug span{flex:1 1 240px}
+.up,.up2{animation:up 2.4s linear infinite}.up2{animation-delay:-1.2s}@keyframes up{from{transform:translateY(0);opacity:.9}to{transform:translateY(-34px);opacity:0}}
+.spin{animation:sp 4s linear infinite;transform-box:fill-box;transform-origin:center}@keyframes sp{50%{transform:scaleX(.15)}}
+@media(prefers-reduced-motion:reduce){.up,.up2,.spin{animation:none}}
+@media(max-width:600px){.t{width:104px}.t svg{width:104px;height:80px}.plus{height:80px;width:24px}.plus::before{top:43px;height:11px}.plus i{left:1px;top:10px}.t.loop::after{top:83px}.end,.end svg{width:84px}.end svg{height:80px}table{font-size:15px}.lim td,.lim th{padding-right:8px}.lim input{width:72px}}
+</style></head><body>
+<div class="hero"><div class="w">
+<div class="head" style="margin-bottom:6px"><h1>Treatment plant builder</h1><label for="preset" class="note">Start from</label><select id="preset"></select><button id="undo">Undo</button><button id="redo">Redo</button></div>
+<div class="verdict" id="verdict" role="status"></div>
+<div class="train" id="train" aria-label="Water treatment steps in order"></div>
+<div class="row" id="conds"></div>
+</div></div>
+
+<div class="band"><div class="w cols">
+<section id="palsec"><h2>Add a step</h2><p id="palnote"></p><div class="pal" id="pal"></div></section>
+<section id="insp"></section>
+</div></div>
+
+<div class="band soft"><div class="w cols">
+<section><div class="head"><h2>Discharge limits</h2></div><div class="row" id="lims" style="margin-bottom:12px"></div>
+<table class="r lim"><thead><tr><th>Leaving the plant</th><th>Average</th><th>Worst hour</th><th>Limit</th></tr></thead><tbody id="limt"></tbody></table><p class="note">Average is checked against the limit. Clear a limit to ignore it. Only the Canada federal set comes from a regulation. The others are examples, so use your own permit.</p></section>
+<section><h2>What would help</h2><div id="sug"></div>
+<h2 style="margin-top:40px">Incoming sewage</h2><div class="fld" id="inf" style="margin-top:14px"></div><p class="err" id="ierr" role="status"></p><button id="size">Resize every tank for this sewage</button></section>
+</div></div>
+
+<div class="band"><div class="w">
+<div class="kp" id="kp"></div>
+<div class="head"><h2>Water after each step</h2></div><div class="scroll"><table class="r" id="after"></table></div>
+<div class="cols" style="margin-top:44px"><section><div class="head"><h2>One day</h2><select id="met" aria-label="Chart value"></select></div><div class="chart" id="day"></div></section>
+<section><h2 style="margin-bottom:16px">Energy by step</h2><div class="bars" id="en"></div></section></div>
+</div></div>
+
+<div class="hero"><div class="w"><div class="head"><h2>Sludge line</h2></div><div class="train" id="sltrain"></div><div class="row" id="slpal"></div></div></div>
+<div class="band"><div class="w cols"><section id="slinsp"></section><section><div class="head"><h2>Compare designs</h2><button id="keep">Keep this design as A</button></div><div id="cmp"></div></section></div></div>
+
+<div class="band soft"><div class="w"><div class="head"><h2>Instruments and control loops</h2><button id="copy">Copy table</button></div><p>Typical instruments for the steps in this plant, as a starting point for an instrument list.</p><div class="scroll"><table id="ins"></table></div>
+<details style="margin-top:32px"><summary><b>How the model works, and what it leaves out</b></summary>
+<p>Each step uses common textbook relationships: sludge age and oxygen kinetics for activated sludge, surface overflow rates for settling, contact time for chlorine, and light transmission for UV. Tanks that share returned sludge are solved together. The daily chart repeats a typical flow pattern until it settles.</p>
+<p>Aerators deliver 1.9 kg of oxygen per kWh for fine bubble, 1.1 for coarse and 1.25 for surface aerators. Energy includes 0.04 kWh/m³ for lighting, ventilation and controls. Chemical, power and disposal prices are examples. Costs leave out staff, maintenance and construction.</p>
+<p>TKN is treated as if it all behaves like ammonia. Left out: odour, foaming, sludge bulking, detailed pH, trace contaminants, start-up time and how bacteria recover after an upset. Use it to learn and compare ideas, not to design or permit a plant.</p></details></div></div>
+<script>
+{
+// Simplified treatment plant model. Flows m³/d, concentrations mg/L, loads kg/d, energy kWh/d.
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),pw=(b,T)=>Math.pow(b,T-20);
+const nr=x=>{if(!(x>0))return 0;const e=Math.pow(10,Math.floor(Math.log10(x))-1);return +(Math.ceil(x/e-1e-9)*e).toPrecision(3)};
+const bod=s=>s.sb+s.pb,tp=s=>s.sp+s.pp,tn=s=>s.nh+s.no+.07*(s.tss-s.ch)+1;
+const una=(s)=>s.nh/(1+Math.pow(10,.09018+2729.92/288.15-7.6)); // un-ionized ammonia at 15 °C, pH 7.6
+const lift=(q,h)=>q*h*2.725e-3/.7;
+// remove a share of solids and what is bound to them; returns kg/d of sludge
+const settle=(s,r)=>{const k=s.q*s.tss*r/1000;s.tss*=1-r;s.pb*=1-r;s.pp*=1-r;s.ch*=1-r;return k};
+const settleTo=(s,t)=>settle(s,s.tss>t?1-t/s.tss:0);
+const kill=(s,log)=>{s.ec=Math.max(.5,s.ec*Math.pow(10,-log))};
+const V='Volume, m³',AR='Area, m²';
+const G=['Preliminary','Primary','Biological','Solids separation','Chemical dosing','Polishing','Disinfection'];
+const U={
+pump:{n:'Inlet pumping',g:0,pic:'pump',d:'Lifts sewage so it can flow through the plant by gravity.',pr:[['h','Lift, m',1,60,1]],size:()=>({h:10}),
+ f:(s,p)=>({e:lift(s.q,p.h)}),ins:'Wet well level, pump current, station flow',lp:'Level control with VFDs, lead and lag rotation'},
+screen:{n:'Screens',g:0,pic:'screen',d:'Bars catch rags and plastic that block pumps and membranes.',pr:[['mm','Opening, mm',1,50,1]],size:()=>({mm:6}),
+ f:(s,p)=>{settle(s,p.mm<=3?.08:p.mm<=10?.03:0);s.rag=p.mm<=3?0:p.mm<=10?1:2;return{e:s.q*.001+5}},ins:'Upstream and downstream level, rake torque',lp:'Rake starts on level difference or timer'},
+grit:{n:'Grit chamber',g:0,pic:'cone',d:'Slows the flow just enough for sand and gravel to drop out.',pr:[['V',V,1,5000,1]],size:s=>({V:nr(s.q*2.5/1440*4)}),
+ f:(s,p)=>{const t=p.V/s.q*1440;const ok=t>=2;settle(s,.03);if(ok)s.grit=0;return{e:s.q*.004+5,w:ok?0:'Too small to catch grit. Aim for at least 2 minutes.'}},ins:'Grit pump status, air flow',lp:'Grit pump on timer'},
+eq:{n:'Equalization tank',g:0,pic:'eq',d:'Stores the daily peak and releases it evenly, so later steps see a steady flow.',pr:[['V',V,10,100000,10]],size:s=>({V:nr(s.q*.2)}),
+ f:(s,p,c)=>{const d=Math.min(1,p.V/(.2*c.qa))*.92;if(c.av)for(const k of ['q','sb','pb','tss','nh','no','sp','pp','ch'])s[k]=c.av[k]+(s[k]-c.av[k])*(1-d);return{e:p.V*.1+lift(s.q,3)}},ins:'Tank level, outlet flow, mixer status',lp:'Outlet flow set from the 24-hour average, with level limits'},
+prim:{n:'Primary clarifier',g:1,pic:'clar',d:'Settles raw solids before biology. Cuts the air needed and sends energy-rich sludge to digestion.',pr:[['A',AR,1,20000,1]],size:s=>({A:nr(s.q/40)}),
+ f:(s,p)=>{const o=s.q/p.A,t=84/o,r=t/(.0075*1+.014*t)/100*(s.floc?1.35:1);const k=settle(s,Math.min(.85,r)*(s.bio?.8:1));if(s.floc)s.sb*=.8;s.floc=0;s.bio=0;s.nh*=1-.12*r;return{e:20+p.A*.02,sl:k,w:o>100?`Overloaded at ${Math.round(o)} m/d. Aim for 30 to 50 m/d.`:0}},ins:'Sludge blanket level, scraper torque, sludge flow and density',lp:'Sludge draw-off on timer, stopped by low density'},
+daf:{n:'Dissolved air flotation',g:1,pic:'daf',d:'Tiny bubbles float grease and light solids to the surface. Works best after a coagulant.',pr:[['A',AR,1,10000,1]],size:s=>({A:nr(s.q/150)}),
+ f:(s,p)=>{const o=s.q/p.A,k=settle(s,(s.floc?.88:.6)*clamp(220/o,.3,1));if(s.floc)s.sb*=.8;s.floc=0;s.bio=0;return{e:s.q*.05,sl:k,w:o>250?'Overloaded. Aim for 100 to 200 m/d.':0}},ins:'Saturator pressure and level, recycle flow, turbidity',lp:'Saturator pressure control, recycle ratio control'},
+ana:{n:'Anaerobic zone',g:2,pic:'mix',grp:1,d:'No oxygen and no nitrate. Trains bacteria to take up extra phosphorus later in aeration.',pr:[['V',V,1,100000,1]],size:s=>({V:nr(s.q*1.3/24)}),ins:'ORP, mixer status',lp:'Mixer run control, ORP alarm'},
+anx:{n:'Anoxic zone',g:2,pic:'mix',grp:1,d:'Bacteria use nitrate instead of oxygen and turn it into nitrogen gas. Before aeration it uses the sewage as food. After aeration it needs added carbon.',pr:[['V',V,1,100000,1],['ir','Internal recycle, % of flow',0,600,10]],size:s=>({V:nr(s.q*3/24),ir:300}),ins:'Nitrate, ORP, recycle flow',lp:'Internal recycle trimmed by nitrate at the end of the zone'},
+aer:{n:'Aeration tank',g:2,pic:'aer',grp:1,d:'Air keeps bacteria working. They eat BOD and, with enough sludge age, turn ammonia into nitrate.',pr:[['V',V,1,300000,10],['srt','Sludge age, days',1,40,.5],['do','DO setpoint, mg/L',.3,6,.1],['ctl','Air control',[['fix','Fixed air'],['do','DO control'],['nh','Ammonia-based control']]],['dif','Aerators',[['fine','Fine bubble'],['coarse','Coarse bubble'],['surf','Surface']]]],
+ size:(s,c,nx)=>{const th=1/(.6*pw(1.07,c.T)-.12*pw(1.04,c.T)),srt=clamp(Math.round(th*3.2),8,28);return{V:nr(.95*bod(s)*s.q*srt/(nx=='mbr'?8000:3000)),srt,do:2,ctl:'do',dif:'fine'}},ins:'DO, ammonia, MLSS, air flow, header pressure',lp:'DO cascade to air valves, blower header pressure control, sludge age control by wasting'},
+ditch:{n:'Oxidation ditch',g:2,pic:'ditch',grp:1,d:'A looped channel with aerated and anoxic parts. Simple to run and stable, but large.',pr:[['V',V,1,300000,10],['srt','Sludge age, days',5,40,.5],['do','DO setpoint, mg/L',.3,6,.1],['ctl','Air control',[['fix','Fixed air'],['do','DO control'],['nh','Ammonia-based control']]]],size:(s,c)=>({V:nr(.85*bod(s)*s.q*22/3300),srt:22,do:1.5,ctl:'do'}),ins:'DO at two points, MLSS, channel velocity',lp:'Aerator speed or immersion from DO'},
+sbr:{n:'Sequencing batch reactor',g:2,pic:'aer',grp:1,own:1,d:'Fills, aerates, settles and decants in one tank, so it needs no separate clarifier.',pr:[['V',V,1,300000,10],['srt','Sludge age, days',5,40,.5],['do','DO setpoint, mg/L',.3,6,.1],['ctl','Air control',[['fix','Fixed air'],['do','DO control'],['nh','Ammonia-based control']]]],size:(s,c)=>({V:nr(1.15*bod(s)*s.q*20/3300),srt:20,do:2,ctl:'do'}),ins:'Level, DO, decanter position, sludge blanket',lp:'Step sequence: fill, react, settle, decant, idle'},
+mbbr:{n:'Moving bed (MBBR)',g:2,pic:'mbbr',d:'Plastic carriers hold a film of bacteria, giving high capacity in a small tank. The film sheds solids, so a clarifier should follow.',pr:[['V',V,1,100000,1],['fill','Carrier fill, %',10,67,1]],size:(s,c)=>({V:nr((bod(s)*s.q/7+Math.max(0,s.nh-5)*s.q/(1.1*pw(1.09,c.T-0)*1.3))/(500*.5)),fill:50}),
+ f:(s,p,c)=>film(s,c,p.V*p.fill/100*500,8,1.1*(c.off?.02:1),c.off?.1:1,p,1.4),vol:p=>p.V,ins:'DO, air flow, ammonia',lp:'DO control of air valve'},
+rbc:{n:'Rotating discs (RBC)',g:2,pic:'rbc',d:'Slowly turning discs carry bacteria through water and air. Very low energy use.',pr:[['A','Disc surface, m²',100,3000000,100]],size:s=>({A:nr(bod(s)*s.q/6.5+Math.max(0,s.nh-5)*s.q/1.3)}),
+ f:(s,p,c)=>{const r=film(s,c,p.A,8,1.1,1,p,0);r.e=p.A*.012;return r},ins:'Shaft rotation, drive current',lp:'Speed check and drive failure alarm'},
+tf:{n:'Trickling filter',g:2,pic:'tower',d:'Sewage trickles over media coated with bacteria. Low energy, but limited nutrient removal.',pr:[['A',AR,1,20000,1],['D','Media depth, m',1,12,.5]],size:s=>({A:nr(s.q/22),D:6}),
+ f:(s,p,c)=>{const r=Math.min(.9,1-Math.exp(-.2*Math.pow(1.035,c.T-20)*p.D/Math.sqrt(s.q/p.A/86.4))),b0=bod(s),rem=b0*r*.95,B=b0-rem;let nit=0;if(B<30)nit=Math.min(s.nh*.75,p.A*p.D*100*.7*pw(1.045,c.T)*(1-B/30)/s.q);s.nh-=.04*rem+nit;s.nh=Math.max(.5,s.nh);s.no+=nit;s.alk-=7.14*nit;s.sb*=1-r*.95;s.sb=Math.max(4,s.sb);s.tss=s.tss*.45+.45*rem+8;s.pb=Math.max(2,Math.min(s.tss*.45,B));s.sp=Math.max(.2,s.sp-.01*rem);s.pp+=.01*rem;s.bio=1;kill(s,.7);return{e:lift(s.q*1.5,p.D+2)}},ins:'Distributor speed, recycle flow',lp:'Recycle pump flow control for minimum wetting'},
+lag:{n:'Aerated lagoon',g:2,pic:'pond',d:'A large aerated pond. Cheap and simple, but slow in cold water. Sludge collects on the bottom and is removed every few years.',pr:[['V',V,10,3000000,100]],size:s=>({V:nr(s.q*8)}),
+ f:(s,p,c)=>{const t=p.V/s.q,k=.45*pw(1.07,c.T)*(c.off?.25:1),b0=bod(s),S=b0/(1+k*t);let nit=c.T>12?Math.min(.4,.04*t)*s.nh*(c.off?0:1):0;s.nh-=nit;s.no+=nit*.5;s.alk-=3.6*nit;s.tss=s.tss*.12+.12*(b0-S)+14;s.pb=S*.45;s.sb=S*.55;s.bio=1;s.floc=0;kill(s,Math.min(3,.18*t));return{e:c.off?0:(b0-S)*s.q/1000*1.5/1.1}},vol:p=>p.V,ins:'DO, level, aerator current',lp:'Aerators on DO or timer'},
+wet:{n:'Constructed wetland',g:2,pic:'wet',d:'Reeds and gravel polish the water with almost no energy. Needs a lot of land.',pr:[['A',AR,10,5000000,100]],size:s=>({A:nr(s.q/.06)}),
+ f:(s,p,c)=>{const h=s.q/p.A,g=(k,x,b)=>Math.min(x,b)+Math.max(0,x-b)*Math.pow(1+k*pw(1.03,c.T)/365/h/3,-3),w=s.tss>80?'Heavy solids will clog the bed. Settle them first.':0;s.sb=g(66,s.sb,2);s.pb=g(66,s.pb,1);const t=g(110,s.tss,4),k=s.tss-t;s.pp*=t/s.tss;s.tss=t;s.ch=Math.min(s.ch,t);const n=s.nh-g(14,s.nh,.5);s.nh-=n;s.no=g(26,s.no+n*.5,.3);s.sp=g(10,s.sp,.05);s.bio=0;s.floc=0;kill(s,Math.min(2.5,.12/h));return{e:5,w}},ins:'Level, inlet flow',lp:'Level set by outlet weir'},
+sec:{n:'Secondary clarifier',g:3,pic:'clar',d:'Settles the bacteria. Clear water leaves and sludge returns to the biological tanks.',pr:[['A',AR,1,30000,1],['ras','Return sludge, % of flow',10,200,5]],size:s=>({A:nr(s.q/20),ras:60}),
+ f:(s,p)=>{const o=s.q/p.A,k=settleTo(s,5+.35*o+.05*s.tss*(s.bio||s.floc?1:2.5));s.floc=0;s.bio=0;return{e:20+p.A*.02,sl:k,w:o>60?`Overloaded at ${Math.round(o)} m/d. Aim for 16 to 28 m/d.`:0}},ins:'Sludge blanket, return sludge flow, effluent turbidity',lp:'Return sludge flow ratio, wasting flow for sludge age'},
+mbr:{n:'Membrane bioreactor',g:3,pic:'mem',d:'Membranes replace the clarifier. Very clean water from a small tank, with more energy and finer screening.',pr:[['A','Membrane area, m²',10,2000000,10]],size:s=>({A:nr(s.q*1000/24/17)}),
+ f:(s,p)=>({...mem(s,p,.35),w:'With no activated sludge before it, this only works as a filter.'}),ins:'Transmembrane pressure, permeate flow and turbidity, scour air',lp:'Flux control, relax and backwash sequence, cleaning sequence'},
+lam:{n:'High-rate settler',g:3,pic:'lam',d:'Inclined plates or ballast settle floc in a small space. Needs a coagulant to work well.',pr:[['A',AR,1,5000,1]],size:s=>({A:nr(s.q/240)}),
+ f:(s,p)=>{const o=s.q/p.A,k=settle(s,(s.floc?.88:.45)*clamp(500/o,.2,1));s.floc=0;s.bio=0;return{e:s.q*.01+10,sl:k,w:o>600?'Overloaded. Aim for 150 to 400 m/d.':0}},ins:'Turbidity, sludge blanket',lp:'Sludge draw-off on timer and blanket level'},
+coag:{n:'Coagulant dosing',g:4,pic:'dose',d:'Alum or ferric binds phosphorus and fine solids into floc. A settler or filter must follow to remove it.',pr:[['m','Chemical',[['al','Alum (as Al)'],['fe','Ferric (as Fe)']]],['x','Dose, mg/L as metal',0,80,.5]],size:s=>({m:'al',x:nr(clamp(s.sp*27/31*2.9,1,15))}),
+ f:(s,p)=>{const mol=p.x/(p.m=='al'?27:56)/Math.max(.02,s.sp/31),r=(s.sp-.05)*(1-Math.exp(-1*mol));if(r>0){s.sp-=r;s.pp+=r}const t=p.x*(p.m=='al'?2.9:1.9)+Math.max(0,r)*1.5;s.tss+=t;s.ch+=t;s.alk-=p.x*(p.m=='al'?5.6:2.7);if(p.x>=1)s.floc=1;return{e:10,c:p.x*s.q/1000*(p.m=='al'?4:2)}},ins:'Dose flow, tank level, orthophosphate',lp:'Flow-paced dose, trimmed by phosphate analyser'},
+carb:{n:'Carbon dosing',g:4,pic:'dose',d:'Adds methanol or similar food so bacteria can remove nitrate when the water has little BOD left.',pr:[['x','Dose, mg/L as BOD',0,200,1]],size:s=>({x:nr(clamp(s.no*3.2,10,80))}),
+ f:(s,p)=>{s.sb+=p.x;return{e:8,c:p.x*s.q/1000*.75}},ins:'Dose flow, tank level, nitrate',lp:'Flow-paced dose, trimmed by nitrate analyser'},
+alk:{n:'Alkalinity dosing',g:4,pic:'dose',d:'Caustic or lime protects pH when nitrification uses up natural alkalinity.',pr:[['x','Dose, mg/L as CaCO₃',0,300,5]],size:()=>({x:60}),
+ f:(s,p)=>{s.alk+=p.x;return{e:8,c:p.x*s.q/1000*.55}},ins:'pH, alkalinity, dose flow',lp:'pH feedback with flow pacing'},
+sand:{n:'Sand filter',g:5,pic:'filt',d:'A deep sand bed catches fine solids. Backwashing cleans it.',pr:[['A',AR,1,10000,1]],size:s=>({A:nr(s.q/150)}),f:(s,p)=>filt(s,p,.25,1.5,30,.02,350,p.A),ins:'Head loss, turbidity, filter level',lp:'Level control, backwash sequence on head loss, turbidity or time'},
+disc:{n:'Disc filter',g:5,pic:'filt',d:'Rotating cloth discs. Smaller and with less head loss than sand.',pr:[['A','Cloth area, m²',1,20000,1]],size:s=>({A:nr(s.q/120)}),f:(s,p)=>filt(s,p,.33,2,40,.012,300,p.A),ins:'Level difference, turbidity, drive status',lp:'Rotation and backwash on level difference'},
+dnf:{n:'Denitrification filter',g:5,pic:'filt',d:'A filter that also removes nitrate, if carbon is dosed before it.',pr:[['V','Media volume, m³',1,20000,1]],size:s=>({V:nr(Math.max(5,s.no)*s.q/1000/1)}),
+ f:(s,p,c)=>{const d=Math.max(0,Math.min(s.no-.5,Math.max(0,s.sb-3)/3,1.6*pw(1.06,c.T)*p.V*1000/s.q));s.no-=d;s.sb-=d*3;s.alk+=3.57*d;s.tss+=d*1.1;const r=filt(s,p,.3,2,50,.025,1e9,1);if(d<2)r.w='Removing little nitrate. It needs nitrate in the water and carbon dosing just before it.';return r},ins:'Nitrate in and out, head loss',lp:'Carbon dose from nitrate load, nitrogen release and backwash sequences'},
+uf:{n:'Ultrafiltration',g:5,pic:'mem',d:'Membrane filter for already clean water. Removes nearly all solids and most germs.',pr:[['A','Membrane area, m²',10,1000000,10]],size:s=>({A:nr(s.q*1000/24/45)}),
+ f:(s,p)=>{const t=s.tss,r=mem(s,p,.12,75);if(t>30)r.w='Too many solids will foul the membranes. Filter or settle first.';return r},ins:'Transmembrane pressure, turbidity, permeate flow',lp:'Flux control, backwash and integrity test sequences'},
+gac:{n:'Activated carbon',g:5,pic:'gac',d:'Adsorbs dissolved organics, colour, trace chemicals and chlorine.',pr:[['V','Carbon volume, m³',1,10000,1]],size:s=>({V:nr(s.q*15/1440)}),
+ f:(s,p)=>{const t=p.V/s.q*1440,w=s.tss>10?'Solids above 10 mg/L will clog the carbon. Filter first.':0;s.sb=1+(Math.max(1,s.sb)-1)*Math.exp(-t/14);s.cl=0;settle(s,.3);return{e:lift(s.q,6),c:s.q*.03,w}},ins:'Differential pressure, UV absorbance',lp:'Backwash on pressure, changeover on absorbance'},
+ro:{n:'Reverse osmosis',g:5,pic:'ro',d:'Removes nearly everything dissolved, for high-grade reuse. About a quarter of the water leaves as concentrate.',pr:[['r','Recovery, %',50,90,1]],size:()=>({r:75}),
+ f:(s,p)=>{const w=s.tss>1.5?'Needs ultrafiltration or a membrane bioreactor first, or it fouls quickly.':`Concentrate of ${Math.round(s.q*(1-p.r/100)).toLocaleString('en')} m³/d needs its own disposal route.`;s.q*=p.r/100;s.sb*=.03;s.pb=0;s.tss=.1;s.ch=0;s.nh*=.08;s.no*=.12;s.sp*=.02;s.pp=0;s.alk*=.05;kill(s,4);return{e:s.q*.75,c:s.q*.04,w}},ins:'Feed and permeate conductivity, pressures, flows',lp:'Recovery control by VFD and concentrate valve, flush sequence'},
+uv:{n:'UV disinfection',g:6,pic:'uv',d:'Light stops germs from multiplying and leaves nothing in the water. Cloudy water shields the germs.',pr:[['x','Dose, mJ/cm²',5,200,1]],size:()=>({x:35}),
+ f:(s,p,c)=>{const t=clamp(76-.55*s.tss-.35*s.sb,8,78),fl=.26*Math.pow(s.tss,1.96),e0=s.ec;const pk=c.av?Math.min(1.6,c.av.q/s.q*1.4):1;if(!c.uvoff)s.ec=Math.max(.5,Math.min(e0,Math.max(fl,e0*Math.pow(10,-Math.min(5,p.x*pk/7)*clamp(t/60,.15,1)))));return{e:c.uvoff?0:s.q*.02*p.x/30*Math.pow(65/t,1.5),w:t<45?`Water is too cloudy for UV (${Math.round(t)}% passes). Filter first.`:0}},ins:'UV intensity, transmittance, flow, lamp status',lp:'Dose pacing from flow and transmittance, automatic wiping'},
+chl:{n:'Chlorination',g:6,pic:'dosec',d:'Hypochlorite with contact time. Reliable and low cost, but leaves toxic chlorine behind.',pr:[['x','Dose, mg/L',0,30,.5],['V','Contact tank, m³',1,50000,1]],size:s=>({x:nr(clamp(3+.08*bod(s)+.04*s.tss,3,20)),V:nr(s.q*50/1440)}),
+ f:(s,p)=>{const C=Math.max(0,p.x-.08*bod(s)-.04*s.tss),t=p.V/s.q*1440*.7,ct=.23*C*t;if(ct>1)s.ec=Math.max(.5,Math.min(s.ec,Math.max(.02*Math.pow(s.tss,1.5),s.ec*Math.pow(ct,-3))));s.cl=C*.85;return{e:12,c:p.x*s.q/1000*3,w:t<15?'Contact time is short. Aim for 30 minutes or more.':0}},ins:'Residual chlorine, dose flow, flow',lp:'Flow pacing with residual trim'},
+dcl:{n:'Dechlorination',g:6,pic:'dose',d:'Sulphite removes leftover chlorine before the water reaches the river.',pr:[['x','Dose, mg/L',0,40,.5]],size:s=>({x:nr(Math.max(1,s.cl*1.8))}),
+ f:(s,p)=>{const w=s.cl<=0?'There is no chlorine to remove here.':0;s.cl=Math.max(0,s.cl-p.x/1.5);return{e:8,c:p.x*s.q/1000*1.6,w}},ins:'Residual chlorine, ORP, dose flow',lp:'Feed-forward from residual and flow'},
+oz:{n:'Ozone',g:6,pic:'uv',d:'Strong oxidant that also breaks down colour and trace chemicals. High energy use.',pr:[['x','Dose, mg/L',1,30,.5]],size:s=>({x:nr(clamp(4+.25*s.sb+.1*s.tss,5,20))}),
+ f:(s,p)=>{const C=Math.max(0,p.x-.2*s.sb-.1*s.tss);kill(s,Math.min(4,.75*C));s.sb*=.9;return{e:p.x*s.q/1000*13,w:C<1?'The water uses up the ozone before it can disinfect. Clean the water more or raise the dose.':0}},ins:'Ozone in gas and water, off-gas, room monitor',lp:'Residual control of generator, leak interlock'}
+};
+function film(s,c,area,rb,rn,air,p,sae){const b0=bod(s),fT=pw(1.05,c.T),cap=area*rb*fT*air/s.q,B=Math.max(6+.04*b0,b0-Math.min(b0,cap*b0/(b0+cap*.12+20))),rem=Math.max(0,b0-B),used=rem/(cap||1),nit=air<1?0:Math.max(0,Math.min(s.nh-.05*rem-1,area*rn*pw(1.09,c.T)*Math.max(0,1-used)*s.nh/(s.nh+2)*(B<35?1:.2)/s.q));
+ s.nh=Math.max(.5,s.nh-.05*rem-nit);s.no+=nit;s.alk-=7.14*nit;const sr=s.sb/b0;s.tss=s.tss*.55+.5*rem+5;s.sb=Math.max(3,B*sr*.6);s.pb=Math.max(2,B-s.sb);s.sp=Math.max(.2,s.sp-.012*rem);s.pp+=.012*rem;s.bio=1;s.floc=0;kill(s,.8);return{e:sae?s.q/1000*(1.1*rem+4.33*nit)/sae+30:0}}
+function filt(s,p,k,lo,mx,e,lim,A){const o=s.q/A,t0=s.tss,ov=Math.max(1,o/lim),w=t0>mx?`Solids above ${mx} mg/L will blind the filter. Settle first.`:ov>1?'Overloaded. Add filter area.':0,t=Math.max(lo,t0*k*(s.floc?.75:1)*(t0>mx?1.8:1)*ov),sl=settleTo(s,t);s.floc=0;s.bio=0;kill(s,.4);return{e:s.q*e+10,sl,w}}
+function mem(s,p,e,lim=28){const J=s.q*1000/24/p.A,sl=settleTo(s,.6);s.floc=0;s.bio=0;kill(s,4.5);return{e:s.q*e,sl,w:J>lim?`Flux of ${Math.round(J)} L/m²·h is too high. Add membrane area.`:0}}
+
+// Suspended growth tanks that share sludge are solved together
+function bio(tk,sep,s,c,fx){const Q=s.q,w={},T=c.T;let Va=0,Vx=0,Vp=0,Vn=0,ir=0,addC=0,seen=0,ditch=0,mst=null,own=0;
+ for(const u of tk){const p=u.p;if(u.t=='ana')Vn+=p.V;else if(u.t=='anx'){if(seen)Vp+=p.V;else{Vx+=p.V;ir=Math.max(ir,p.ir/100)}}else if(u.t=='carb'){if(seen)addC+=p.x;else s.sb+=p.x}else if(u.t=='alk')s.alk+=p.x;
+  else if(u.t=='coag')U.coag.f(s,p,c);else{mst=mst||u;seen=1;if(u.t=='aer')Va+=p.V;if(u.t=='ditch'){Va+=p.V*.65;Vx+=p.V*.35;ditch=1}if(u.t=='sbr'){Va+=p.V*.6;Vx+=p.V*.25;ditch=1;own=1}}}
+ const hasSep=sep||own,Vt=Va+Vx+Vp+Vn,mbr=sep&&sep.t=='mbr',ras=sep?mbr?3:sep.p.ras/100:own?1:0,DO=c.off?0:mst?mst.p.do:0,b0=bod(s),S0=s.sb+.8*s.pb,kd=.1*pw(1.04,T),lim=mbr?10000:4500;
+ let th=mst?mst.p.srt:10,S=S0,bv=0,prod=0,cut=0;const inert=(s.tss-s.ch)*.42+s.ch+.12*s.pb;
+ if(!hasSep)th=Vt/Q;
+ for(let i=0;i<8;i++){const dn=th*(.6*5*pw(1.05,T)-kd)-1;S=Va&&DO?dn>0?Math.min(S0,Math.max(2,60*(1+kd*th)/dn)):S0:S0*(Va?.75:.8);const act=.6*(S0-S)/(1+kd*th);bv=act*(1+.15*kd*th);prod=bv/.85+inert;const mx=lim*Vt/(prod*Q);if(hasSep){const t=mst?mst.p.srt:10;th=Math.min(t,mx);cut=mx<t*.97}}
+ if(fx&&fx.th){th=fx.th;S=Math.min(S0,fx.S*Math.min(2,Math.max(.6,Q*S0/(fx.LS||1))));bv=.6*(S0-S)/(1+kd*th)*(1+.15*kd*th);prod=bv/.85+inert}
+ const X=fx?fx.X:hasSep?prod*Q*th/Vt:prod,vss=X*.72;
+ // nitrification
+ const avail=Math.max(0,s.nh-.1*bv),mu=.75*pw(1.07,T)*DO/(.5+DO),b=.12*pw(1.04,T),ta=th*(Vt?Va/Vt:0),dn=ta*(mu-b)-1,KN=.74;let Ne=dn>0?Math.min(avail,KN*(1+b*ta)/dn):avail,Rn;
+ if(fx){Rn=fx.Rn*(DO?1:0);if(Rn>0){const B=KN+Rn/Q-avail;Ne=(-B+Math.sqrt(B*B+4*KN*avail))/2;Ne=Math.min(avail,Ne)}else Ne=avail}else Rn=avail-Ne>.01?Q*(avail-Ne)*(KN+Ne)/Ne:0;
+ let nit=avail-Ne,acid=0;const Rt=(hasSep?ras:0)+ir,gain=7.14-(Vx||Vp?3.57*(ditch?.85:Math.max(Rt/(1+Rt),Vp?.6:0))*.8:0),amx=Math.max(0,(s.alk-35)/gain);if(nit>amx){nit=amx;Ne=avail-nit;acid=1}const alkUse=7.14*nit,nox=nit+s.no;
+ // denitrification
+ const R=(hasSep?ras:0)+ir,fr=ditch?.85:R/(1+R),dT=pw(1.05,T);let d1=Vx?Math.min(hasSep?fr*nox:s.no,(ditch?S0:s.sb+.25*s.pb)/3.6,.2*dT*vss*Vx/Q):0,d2=Vp?Math.min(nox-d1,.018*dT*vss*Vp/Q+addC/3.2,.09*dT*vss*Vp/Q):0;const dnt=d1+d2,NO=Math.max(.2,nox-dnt),left=Math.max(0,addC-d2*3.2);
+ const alk=s.alk-alkUse+3.57*dnt;
+ // phosphorus
+ let up=0;if(Vn&&hasSep&&Va&&DO)up=Math.min(1,Vn/Q*24)*.085*s.sb*(NO>8?.6:1);const sp0=s.sp,sp=Math.max(Math.min(.15,sp0),sp0-.018*bv-up),fP=clamp((sp0-sp+s.pp)/Math.max(1,prod),.01,.09);
+ const od=Math.max(0,Q/1000*(1.6*(S0-S)-1.2*bv+4.33*nit-2.86*dnt)*(Va&&DO?1:0));
+ const o={...s,sb:S+left*.5,nh:Math.max(.1,Ne),no:NO,sp,alk,floc:0,bio:1,ch:0};let slr=0,ef;
+ if(mbr){ef=.6;kill(o,1.5+4.5)}else if(sep){const so=Q/sep.p.A;slr=Q*(1+ras)*X/1000/sep.p.A;ef=5+.3*so+Math.max(0,slr-190)*.5+Math.max(0,so-45)*1;ef=Math.min(ef,X*.5);kill(o,1.4);if(slr>190||so>50)w[sep.id]=`Overloaded: ${Math.round(slr)} kg/m²·d solids, ${Math.round(so)} m/d. Sludge washes out. Add area.`}else if(own){ef=12;kill(o,1.5)}else{ef=prod;kill(o,.6)}
+ o.tss=ef;o.pb=ef*(hasSep?.42:.6);o.pp=ef*fP;if(hasSep&&!mbr)o.bio=0;if(mbr)o.bio=0;
+ if(mst){if(!hasSep)w[mst.id]='No clarifier or membrane follows, so the bacteria wash out. Add one after the biological tanks.';else if(cut)w[mst.id]=`Too small for ${mst.p.srt} days sludge age. It only holds ${th.toFixed(1)} days. Add volume.`;else if(c.off)w[mst.id]='Blowers are off. Bacteria have no oxygen.';else if(dn<=0)w[mst.id]=`Sludge age is too short to remove ammonia at ${T} °C. Raise it, or add volume.`;else if(acid||alk<45)w[mst.id]='Alkalinity runs out, so pH drops and ammonia removal stalls. Add an anoxic zone before aeration, or alkalinity dosing.'}
+ else w[tk[0].id]='Needs an aeration tank in the same sludge loop.';
+ for(const u of tk){if(u.t=='anx'&&mst&&!w[u.id]){const post=tk.indexOf(u)>tk.indexOf(mst);if(post&&!addC&&d2<4)w[u.id]='After aeration there is little food left. Add carbon dosing just before this zone.';else if(!post&&nit<1)w[u.id]='No nitrate is being made, so there is nothing to remove.'}if(u.t=='ana'&&mst&&tk.indexOf(u)>tk.indexOf(mst))w[u.id]='Works best first, before the other biological zones.'}
+ if(mbr&&s.rag)w[sep.id]='Needs screens of 3 mm or finer before it, or rags damage the membranes.';
+ if(mbr&&!w[sep.id]){const J=Q*1000/24/sep.p.A;if(J>28)w[sep.id]=`Flux of ${Math.round(J)} L/m²·h is too high. Add membrane area.`}
+ const e={},ch={};for(const u of tk){const p=u.p;if(u.t=='ana'||u.t=='anx')e[u.id]=p.V*.12+(u.t=='anx'&&!0?Q*p.ir/100*.004:0);else if(U[u.t].f){const r=U[u.t].f({...s},p,c);e[u.id]=r.e;ch[u.id]=r.c}}
+ if(sep)e[sep.id]=mbr?Q*.35+Q*3*.012:20+Q*ras*.018;
+ return{o,w,e,ch,sl:hasSep?Math.max(0,Q/1000*(prod-ef)):0,od,mst,X,th,nit,dnt,fx:{th,S,LS:Q*S0,X,Rn},hrt:Vt/Q*24}}
+const SAE={fine:1.9,coarse:1.1,surf:1.25};
+const kwhO=(od,DO,T,dif)=>od/((SAE[dif]||1.25)*clamp((9.1-.18*(T-20)-DO)/(7.1-.18*(T-20)),.2,1.2));
+
+// run the liquid train once
+function chain(tr,s,c,st){const out=[],on=tr.filter(u=>!u.off);s={...s};
+ for(let i=0;i<on.length;i++){const u=on[i],d=U[u.t],cx={...c,av:st&&st.av?st.av[u.id]:null},inn={...s};
+  if(d.grp){let j=i;const tk=[];while(j<on.length&&(U[on[j].t].grp||(tk.length&&['coag','carb','alk'].includes(on[j].t)&&on.slice(j+1).some((x,k,a)=>(U[x.t].grp||x.t=='sec'||x.t=='mbr')&&a.slice(0,k).every(y=>['coag','carb','alk'].includes(y.t)))))){tk.push(on[j]);j++;if(on[j-1].t=='sbr')break}
+   let sep=null;if(on[j]&&(on[j].t=='sec'||on[j].t=='mbr')&&tk[tk.length-1].t!='sbr'){sep=on[j];j++}
+   const g=[...tk,...(sep?[sep]:[])];const r=bio(tk,sep,s,cx,st&&st.fx?st.fx[u.id]:null);s={...r.o,rag:s.rag,grit:s.grit};if(st&&st.pv)smooth(st,u.id,s,r.hrt);fix(s);
+   g.forEach((x,k)=>out.push({u:x,inn,o:{...s},e:r.e[x.id]||0,c:r.ch[x.id]||0,w:r.w[x.id]||0,sl:k==g.length-1?r.sl:0,grp:g.map(y=>y.id),last:k==g.length-1,ml:k<g.length-1||!sep&&!own1(tk),r:x===r.mst?r:null}));if(st&&st.sv)st.sv[u.id]=r.fx;i=j-1;continue}
+  const r=d.f(s,u.p,cx);if(d.vol&&st&&st.pv)smooth(st,u.id,s,d.vol(u.p)/s.q*24);fix(s);
+  out.push({u,inn,o:{...s},e:r.e||0,c:r.c||0,w:r.w||0,sl:r.sl||0,grp:[u.id],last:1})}
+ return{out,s}}
+const fix=s=>{for(const k of ['sb','pb','nh','no','sp','pp','ch','cl'])if(!(s[k]>0))s[k]=0;if(!(s.tss>.05))s.tss=.05;s.ch=Math.min(s.ch,s.tss);if(!(s.ec>.5))s.ec=.5};
+const own1=tk=>tk.some(u=>u.t=='sbr');
+const smooth=(st,id,s,hrt)=>{const a=1-Math.exp(-1/Math.max(.05,hrt)),p=st.pv[id];if(p)for(const k of ['sb','nh','no','sp'])s[k]=p[k]+(s[k]-p[k])*a;st.pv[id]={sb:s.sb,nh:s.nh,no:s.no,sp:s.sp}};
+
+// sludge line. x: ts, vs kg/d, pc % solids, n kg/d nitrogen released
+const SU={
+gt:{n:'Gravity thickener',pic:'cone',d:'Lets sludge settle to about 4% solids. Very little energy.',f:x=>{x.pc=Math.max(x.pc,4);return{e:15}},ins:'Blanket level, torque',lp:'Draw-off on blanket and density'},
+rdt:{n:'Drum thickener',pic:'drum',d:'Polymer and a rotating screen reach about 6% solids.',f:x=>{x.pc=Math.max(x.pc,6);return{e:x.ts*.03,c:x.ts/1000*4*4.5}},ins:'Feed flow, polymer flow',lp:'Polymer ratio to solids load'},
+ad:{n:'Anaerobic digester',pic:'dig',d:'Bacteria turn sludge into biogas without air. It shrinks the sludge but releases ammonia back to the plant.',pr:[['V',V,10,100000,10]],size:x=>({V:nr(x.ts/x.pc/10*20)}),
+ f:(x,p)=>{const h=p.V/(x.ts/x.pc/10),r=x.dig?.12:clamp((13.7*Math.log(Math.max(1.5,h))+18.9)/100,.1,.62)*(1.12*x.pr+.68*(1-x.pr))*(h<10?h/10*.6:1),d=x.vs*r;x.vs-=d;x.ts-=d;x.gas+=d*.95;x.n+=d*.075;x.pc=Math.max(1,x.pc*.72);x.dig=1;return{e:p.V*.12,h,w:h<12?`Only ${h.toFixed(0)} days. Aim for 15 to 20, or thicken the sludge first.`:0}},ins:'Temperature, gas flow, pressure, level, pH',lp:'Temperature control, feed sequence, gas pressure safety'},
+chp:{n:'Gas engine (CHP)',pic:'chp',d:'Burns biogas to make electricity, and heat for the digester.',f:x=>{const g=x.gas;x.used=1;x.gas=0;return{e:-g*6.2*.31,w:g<=0?'Needs an anaerobic digester before it.':0}},ins:'Gas flow, methane, engine power',lp:'Engine load follows gas holder level'},
+aed:{n:'Aerobic digester',pic:'aer',d:'Aerates sludge until it is stable. Simple, but uses energy.',pr:[['V',V,10,100000,10]],size:x=>({V:nr(x.ts/x.pc/10*15)}),
+ f:(x,p,c)=>{const h=p.V/(x.ts/x.pc/10),r=clamp(.012*h*c.T/12,0,.42),d=x.vs*r;x.vs-=d;x.ts-=d;x.dig=1;return{e:d*2.1/1.3+p.V*.1,h}},ins:'DO, level',lp:'Air on timer or DO'},
+cen:{n:'Centrifuge',pic:'drum',d:'Spins sludge to a cake of about 24% solids. Compact, but uses more energy.',f:x=>{x.pc=x.dig?24:21;return{e:x.ts*.09,c:x.ts/1000*9*4.5}},ins:'Torque, bowl speed, feed and polymer flow',lp:'Differential speed from torque'},
+bfp:{n:'Belt press',pic:'press',d:'Squeezes sludge between belts to about 19% solids. Low energy.',f:x=>{x.pc=x.dig?19:18;return{e:x.ts*.03,c:x.ts/1000*6*4.5}},ins:'Belt tension, feed and polymer flow',lp:'Polymer ratio, belt tracking'},
+scp:{n:'Screw press',pic:'drum',d:'Slow screw presses to about 21% solids. Quiet, with low energy.',f:x=>{x.pc=x.dig?21:19;return{e:x.ts*.02,c:x.ts/1000*8*4.5}},ins:'Screw speed, inlet pressure',lp:'Speed from inlet pressure'},
+amx:{n:'Sidestream ammonia removal',pic:'mbbr',d:'Treats the strong liquid from dewatering before it returns to the plant.',f:x=>{const r=x.n*.8;x.n-=r;return{e:r*1.2,w:r<1?'Only useful after digestion and dewatering.':0}},ins:'Ammonia, nitrite, DO, pH',lp:'Low DO control with ammonia feedback'},
+lime:{n:'Lime stabilization',pic:'dose',d:'Raises pH to kill germs so cake can be used on land. Adds weight.',f:x=>{const l=x.ts*.25;x.ts+=l;x.dig=1;return{e:x.ts*.01,c:l*.3}},ins:'Lime feed rate, cake pH',lp:'Lime ratio to cake flow'},
+dry:{n:'Thermal dryer',pic:'chp',d:'Dries cake to about 90% solids. Very small volume, very high heat use.',f:x=>{const w=x.ts/x.pc*100-x.ts/.9;const bad=x.pc<15;x.pc=90;return{e:w*.06,heat:w*.85,c:w*.85*.04,w:bad?'Dewater first. Drying wet sludge wastes heat.':0}},ins:'Temperature, humidity, oxygen',lp:'Outlet temperature control, dust safety interlocks'}
+};
+function sludge(line,k,c,sz,pr=.5){const x={pr,ts:k,vs:k*.76,pc:1.2,gas:0,n:0},out=[];for(const u of line){if(u.off)continue;const d=SU[u.t];if(sz&&d.size)u.p=d.size(x,c);const i={...x},r=x.ts>0?d.f(x,u.p||{},c):{e:0};out.push({u,i,o:{...x},e:r.e||0,c:r.c||0,w:r.w||0,h:r.h})}return{out,x,wet:x.ts/x.pc/10}}
+const FAC=[.62,.5,.42,.4,.45,.62,.95,1.3,1.5,1.48,1.36,1.25,1.2,1.12,1.04,1,1.02,1.12,1.28,1.38,1.32,1.18,.98,.78];
+const FM=FAC.reduce((a,b)=>a+b)/24;
+function raw(d,c){const k=c.storm?2.2:1,m=(c.storm?.55:1),z=c.shock?2.2:1;return{q:d.Q*k,sb:.35*d.BOD*m*z,pb:.65*d.BOD*m*z,tss:d.TSS*m,nh:d.TKN*m*(c.shock?1.4:1),no:.3,sp:.65*d.TP*m,pp:.35*d.TP*m,ch:0,alk:d.ALK*m,ec:5e6*m,cl:0,rag:3,grit:1,floc:0,bio:0}}
+function solve(P){const c={T:P.inf.T,...P.cond,off:P.cond.blow,uvoff:P.cond.uv},d=P.inf;let n=0,sr,av,s0;
+ for(let i=0;i<4;i++){s0=raw(d,c);c.qa=s0.q;s0.nh+=n*1000/s0.q;const st={sv:{}};av=chain(P.train,s0,c,st);av.sv=st.sv;const tot=av.out.reduce((a,x)=>a+x.sl,0),pk=av.out.reduce((a,x)=>a+(U[x.u.t].g==1?x.sl:0),0);sr=sludge(P.sludge,tot,c,0,tot?pk/tot:0);n=n*.3+sr.x.n*.7}
+ const avIn={},A={};av.out.forEach(x=>{avIn[x.u.id]=x.inn});
+ const st={av:avIn,fx:av.sv,pv:{}},hr=[],air={};
+ for(let h=0;h<72;h++){const f=FAC[h%24]/FM,fc=1+(f-1)*.45,s={...s0,q:s0.q*(c.storm?1+(f-1)*.4:f)};for(const k of ['sb','pb','tss','nh','sp','pp'])s[k]*=fc;const r=chain(P.train,s,c,st);if(h>=48){hr.push({h:h-48,qi:s.q,s:r.s,out:r.out})}}
+ // energy: blowers hour by hour, the rest from the average day
+ const steps=av.out.map(x=>{let e=x.e,ew=x.w;if(x.r){const p=x.u.p,dif=x.u.t=='aer'?p.dif:'surf',ods=hr.map(h=>{const y=h.out.find(z=>z.u.id==x.u.id);return[y.r.od,y.r.o.nh]}),mx=Math.max(...ods.map(o=>o[0]));const hrs=ods.map(([o,nh])=>c.off?0:kwhO((p.ctl=='fix'?mx:o)/24,p.ctl=='nh'?(nh<2?Math.min(p.do,.9):p.do):p.do,c.T,dif));e+=hrs.reduce((a,b)=>a+b,0);air[x.u.id]=hrs}return{...x,e}});
+ const last=steps.length?av.s:s0,eL=steps.reduce((a,x)=>a+x.e,0),eS=sr.out.reduce((a,x)=>a+x.e,0),chem=[...steps,...sr.out].reduce((a,x)=>a+x.c,0);
+ const val={bod:bod(last),tss:last.tss,nh:last.nh,una:una(last),tn:tn(last),tp:tp(last),ec:last.ec,cl:last.cl},pk={};for(const k in val)pk[k]=Math.max(...hr.map(h=>({bod:bod(h.s),tss:h.s.tss,nh:h.s.nh,una:una(h.s),tn:tn(h.s),tp:tp(h.s),ec:h.s.ec,cl:h.s.cl})[k]));
+ const blow=Array.from({length:24},(_,i)=>Object.values(air).reduce((a,v)=>a+v[i],0));
+ const W=[];if(s0.q&&steps.length){const f=steps.find(x=>x.u.t!='pump'&&x.u.t!='screen'&&x.u.t!='coag');if(f&&f.inn.rag>2)W.push('No screens. Rags will block pumps and tanks.');const g=steps.find(x=>x.inn.grit&&(U[x.u.t].grp||['mbbr','rbc','tf'].includes(x.u.t)));if(g)W.push('No working grit removal before the biological step. Sand will fill the tanks.');if(last.floc)W.push('Coagulant floc is never settled or filtered out.');if(last.bio&&last.tss>30)W.push('Biological solids leave with the water. Add a clarifier or filter at the end.');}
+ if(sr.x.ts>0&&!P.sludge.some(u=>!u.off&&['cen','bfp','scp'].includes(u.t)))W.push('Sludge is not dewatered, so a lot of water is trucked away.');
+ const eB=s0.q*.04;return{s0,steps,last,val,pk,hr,eB,sl:sr,e:eL+eS+eB,eL,eS,chem,blow,W,c,cost:(eL+eS+eB)*P.price.kwh+chem+sr.wet*P.price.cake}}
+const inletOf=(P,i)=>{const c={T:P.inf.T,qa:P.inf.Q,quiet:1},s=raw(P.inf,{});return chain(P.train.slice(0,i),s,c,null).s};
+const sizeAll=P=>{P.train.forEach((u,i)=>{const s=inletOf(P,i),keep=u.p&&{ctl:u.p.ctl,dif:u.p.dif,m:u.p.m,mm:u.p.mm};const nx=P.train.slice(i+1).find(x=>['sec','mbr'].includes(x.t));u.p=U[u.t].size(s,{T:P.inf.T},nx&&nx.t);if(keep)for(const k in keep)if(keep[k]!==undefined&&u.p[k]!==undefined)u.p[k]=keep[k]});
+ const r=chain(P.train,raw(P.inf,{}),{T:P.inf.T,qa:P.inf.Q},null);sludge(P.sludge,r.out.reduce((a,x)=>a+x.sl,0),{T:P.inf.T},1)};
+
+const PRE=[
+{n:'Lagoon and wetland',t:['screen','grit','lag','wet','uv'],s:[]},
+{n:'Conventional activated sludge',t:['pump','screen','grit','prim','aer','sec','uv'],s:['gt','ad','chp','cen']},
+{n:'Nitrogen removal (MLE)',t:['pump','screen','grit','prim','anx','aer','sec','sand','uv'],s:['gt','ad','chp','cen']},
+{n:'Nitrogen and phosphorus (A2O)',t:['pump','screen','grit','prim','ana','anx','aer','sec','coag','sand','uv'],s:['gt','ad','chp','cen','amx']},
+{n:'Trickling filter',t:['pump','screen','grit','prim','tf','sec','chl','dcl'],s:['gt','ad','bfp']},
+{n:'Oxidation ditch',t:['pump','screen','grit','ditch','sec','disc','uv'],s:['aed','scp']},
+{n:'Small batch plant (SBR)',t:['pump','screen','grit','eq','sbr','disc','uv'],s:['aed','scp']},
+{n:'Water reuse (MBR and RO)',t:['pump','screen','grit','eq','anx','aer','coag','mbr','ro','uv'],s:['rdt','cen']}];
+let uid=0;const mkU=t=>({id:'u'+(++uid)+Math.random().toString(36).slice(2,5),t,p:{}});
+const INF={Q:10000,BOD:220,TSS:240,TKN:40,TP:6,ALK:260,T:15};
+const mkP=k=>{const P={train:k.t.map(mkU),sludge:(k.s||[]).map(mkU),inf:{...INF,...k.inf},cond:{storm:0,shock:0,blow:0,uv:0},price:{kwh:.12,cake:90},lim:{bod:25,tss:25,nh:null,una:1.25,tn:null,tp:null,ec:200,cl:.02}};sizeAll(P);if(k.t.includes('mbr'))P.train.forEach(u=>{if(u.t=='screen')u.p.mm=2});return P};
+// ---- page
+const $=i=>document.getElementById(i),fx=(x,d=0)=>x.toFixed(d),cm=x=>Math.round(x).toLocaleString('en'),fv=x=>x>=1000?cm(x):x>=100?fx(x):x>=10?fx(x,1):fx(x,2);
+const ec=x=>x<1?'under 1':x>=1e5?fx(x/1e6,x>=1e6?1:2)+' million':cm(+x.toPrecision(2));
+const NM={bod:'BOD',tss:'Suspended solids',nh:'Ammonia, as N',una:'Un-ionized ammonia',tn:'Total nitrogen',tp:'Total phosphorus',ec:'E. coli, per 100 mL',cl:'Chlorine residual'};
+const show=(k,v)=>k=='ec'?ec(v):k=='una'||k=='cl'?fx(v,v<.1?3:2):v<10?fx(v,2):fx(v,1);
+const LIM=[['Canada federal',{bod:25,tss:25,nh:null,una:1.25,tn:null,tp:null,ec:null,cl:.02}],['Nutrient example',{bod:10,tss:10,nh:2,una:1.25,tn:15,tp:.5,ec:200,cl:.02}],['Reuse example',{bod:5,tss:5,nh:1,una:null,tn:10,tp:.3,ec:2,cl:null}],['No limits',Object.fromEntries(Object.keys(NM).map(k=>[k,null]))]];
+const INFF=[['Q','Average flow, m³/d',10,1000000,100],['BOD','BOD, mg/L',20,2000,5],['TSS','Suspended solids, mg/L',20,2000,5],['TKN','Nitrogen (TKN), mg/L',5,300,1],['TP','Phosphorus, mg/L',.5,50,.5],['ALK','Alkalinity, mg/L as CaCO₃',20,1000,10],['T','Water temperature, °C',4,30,1]];
+const PRI=[['kwh','Power price, per kWh',0,5,.01],['cake','Sludge disposal, per tonne',0,1000,5]];
+const COND=[['storm','Storm flow'],['shock','Industrial spill'],['blow','Blowers off'],['uv','UV lamps off']];
+const RANK=['pump','screen','grit','eq','daf','prim','alk','tf','rbc','mbbr','ana','anx','aer','ditch','sbr','lag','sec','mbr','coag','lam','carb','dnf','sand','disc','wet','uf','gac','ro','oz','uv','chl','dcl'],SR=['gt','rdt','ad','chp','aed','cen','bfp','scp','amx','lime','dry'];
+// water colour: brown when dirty, clear blue when clean
+const mix=(a,b,k)=>'#'+[0,2,4].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-k)+parseInt(b.substr(i,2),16)*k).toString(16).padStart(2,'0')).join('');
+const wc=s=>{const k=clamp(Math.log10(1+(s.tss+.6*bod(s))/3)/Math.log10(130),0,1);return k<.5?mix('63c6dd','7fa08a',k*2):mix('7fa08a','75573a',k*2-1)};
+const ML='#8a6036',box=(c,x=14,y=36,w=94,h=46)=>`<path d="M${x-5} ${y-10}H${x}V${y+h}H${x+w}V${y-10}H${x+w+5}V${y+h+5}H${x-5}Z" fill="#cfcabd"/><rect x="${x+w}" y="${y-10}" width="5" height="${h+15}" fill="#a8a294"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/><rect x="${x}" y="${y}" width="${w}" height="3" fill="#fff" opacity=".45"/>`;
+const bub=(n,x0=22,dx=11)=>Array.from({length:n},(_,i)=>`<circle class="${i%2?'up':'up2'}" cx="${x0+i*dx}" cy="${76-(i*7)%9}" r="${2+i%3*.8}" fill="#fff" opacity=".8"/>`).join('');
+const PIC={
+pump:(a,b)=>box(a,14,44,94,38)+`<rect x="48" y="54" width="26" height="24" rx="5" fill="#e8e4d8"/><path d="M61 54V24H122" stroke="#e8e4d8" stroke-width="9" fill="none"/><rect x="66" y="54" width="8" height="24" fill="#b9b3a4"/>`,
+screen:(a,b)=>box(a)+`<rect x="61" y="36" width="47" height="46" fill="${b}"/>`+[0,1,2,3,4,5].map(i=>`<path d="M${50+i*5} 86L${60+i*5} 18" stroke="#ecebe4" stroke-width="2"/>`).join('')+'<path d="M36 42l10 5M34 54l12 2M40 66l9-4" stroke="#e4b19c" stroke-width="4" stroke-linecap="round"/>',
+cone:(a,b)=>`<path d="M12 28H110L108 48L70 86H52L14 48Z" fill="#cfcabd"/><path d="M18 34H104L102 47L68 80H54L20 47Z" fill="${a}"/><path d="M42 68L54 80H68L80 68Z" fill="#c8a65f"/><path d="M61 20V66" stroke="#eceae2" stroke-width="4"/><rect x="18" y="34" width="86" height="3" fill="#fff" opacity=".45"/>`,
+eq:(a,b)=>box(a,14,30,94,52)+'<path d="M20 48H102M20 62H102" stroke="#fff" stroke-dasharray="3 6" opacity=".6"/><path d="M61 40V26M56 45L61 38L66 45M56 67L61 74L66 67M61 72V56" stroke="#fff" stroke-width="3" fill="none"/>',
+clar:(a,b)=>`<path d="M8 30H114V50L66 88H56L8 50Z" fill="#cfcabd"/><path d="M14 36H108V48L64 82H58L14 48Z" fill="${b}"/><path d="M34 63L58 82H64L88 63Q61 56 34 63Z" fill="#6f4c2c"/><rect x="50" y="28" width="22" height="26" fill="#a8a294"/><rect x="53" y="36" width="16" height="18" fill="${a}"/><path d="M8 26H114" stroke="#eceae2" stroke-width="4"/><path class="spin" d="M30 62H92" stroke="#eceae2" stroke-width="3"/><rect x="14" y="36" width="94" height="3" fill="#fff" opacity=".45"/>`,
+daf:(a,b)=>box(b)+'<rect x="14" y="33" width="94" height="8" fill="#7b5a37"/><path d="M20 26H102" stroke="#eceae2" stroke-width="3"/><path d="M30 26v10M55 26v10M80 26v10" stroke="#eceae2" stroke-width="3"/>'+bub(8,24,11),
+mix:(a,b)=>box(a)+'<path d="M61 22V66" stroke="#eceae2" stroke-width="4"/><path class="spin" d="M42 66Q52 58 61 66Q70 74 80 66" stroke="#eceae2" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="53" y="16" width="16" height="12" rx="2" fill="#e4572e"/>',
+aer:(a,b)=>box(a)+'<path d="M18 80H104" stroke="#eceae2" stroke-width="4"/><path d="M104 80V20" stroke="#eceae2" stroke-width="4"/>'+bub(8),
+ditch:(a,b)=>`<rect x="8" y="26" width="106" height="60" rx="30" fill="#cfcabd"/><rect x="13" y="31" width="96" height="50" rx="25" fill="${a}"/><rect x="38" y="48" width="46" height="16" rx="8" fill="#cfcabd"/><path d="M30 38Q60 30 88 38M92 74Q60 82 34 74" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="8 6" opacity=".7"/><rect x="54" y="28" width="12" height="22" fill="#e4572e"/>`,
+mbbr:(a,b)=>box(a)+Array.from({length:18},(_,i)=>`<circle cx="${21+(i*17)%82}" cy="${45+(i*11)%32}" r="4" fill="none" stroke="#f1ead2" stroke-width="2"/>`).join('')+bub(4,28,20),
+rbc:(a,b)=>box(a,14,54,94,28)+[24,42,60,78,96].map(x=>`<ellipse cx="${x}" cy="54" rx="6" ry="25" fill="#8d6d48" stroke="#e8e0cc" stroke-width="2"/>`).join('')+'<path d="M12 54H112" stroke="#eceae2" stroke-width="4"/>',
+tower:(a,b)=>`<rect x="24" y="22" width="74" height="62" rx="3" fill="#cfcabd"/><rect x="29" y="28" width="64" height="46" fill="#7c6446"/>${Array.from({length:24},(_,i)=>`<circle cx="${34+(i%6)*11}" cy="${34+(i/6|0)*11}" r="4.5" fill="#a48a63"/>`).join('')}<rect x="29" y="74" width="64" height="7" fill="${b}"/><path d="M61 24V12M22 14H100" stroke="#eceae2" stroke-width="4"/><path d="M32 16v9M46 16v9M76 16v9M90 16v9" stroke="${a}" stroke-width="3" stroke-dasharray="3 2"/>`,
+pond:(a,b)=>`<path d="M2 40H120L104 78Q61 90 18 78Z" fill="#6a8b55"/><path d="M12 46H110L98 72Q61 82 24 72Z" fill="${b}"/><path d="M12 46H110" stroke="#fff" stroke-width="3" opacity=".5"/><path d="M40 46q4-16 8 0M74 46q4-16 8 0" stroke="#fff" stroke-width="3" fill="none"/>`,
+wet:(a,b)=>`<path d="M4 54H118V84H4Z" fill="#b89f78"/><path d="M4 54H118V62H4Z" fill="${b}"/>${[14,26,38,52,64,78,90,104].map((x,i)=>`<path d="M${x} 62Q${x-3} 40 ${x-6+i%3*4} ${22+i%3*6}M${x} 62Q${x+4} 44 ${x+7} 32" stroke="#5f9150" stroke-width="3" fill="none"/>`).join('')}`,
+mem:(a,b)=>box(a)+[26,42,58,74,90].map(x=>`<rect x="${x}" y="42" width="8" height="34" rx="2" fill="#f4f7f5"/>`).join('')+`<path d="M30 42V26H122" stroke="${b}" stroke-width="6" fill="none"/>`,
+lam:(a,b)=>box(b)+[0,1,2,3,4,5].map(i=>`<path d="M${28+i*13} 72L${42+i*13} 44" stroke="#eceae2" stroke-width="3"/>`).join('')+'<rect x="14" y="75" width="94" height="7" fill="#6f4c2c"/>',
+dose:(a,b)=>`<rect x="36" y="16" width="42" height="42" rx="5" fill="#f0ede2"/><rect x="36" y="32" width="42" height="26" rx="4" fill="#e4572e"/><rect x="70" y="16" width="8" height="42" fill="#000" opacity=".12"/><path d="M57 58V72" stroke="#eceae2" stroke-width="4"/><rect y="70" width="122" height="14" fill="#a8a294"/><rect y="73" width="61" height="8" fill="${a}"/><rect x="57" y="73" width="65" height="8" fill="${b}"/>`,
+dosec:(a,b)=>box(b)+'<path d="M34 36V72M54 46V82M74 36V72M94 46V82" stroke="#cfcabd" stroke-width="5"/><rect x="18" y="10" width="26" height="18" rx="3" fill="#dfe86a"/><path d="M24 28V40" stroke="#dfe86a" stroke-width="3"/>',
+filt:(a,b)=>`<path d="M9 20H14V84H108V20H113V89H9Z" fill="#cfcabd"/><rect x="14" y="26" width="94" height="20" fill="${a}"/><rect x="14" y="46" width="94" height="18" fill="#d9bd84"/><rect x="14" y="64" width="94" height="10" fill="#8f8574"/><rect x="14" y="74" width="94" height="10" fill="${b}"/>`,
+gac:(a,b)=>`<rect x="30" y="12" width="62" height="76" rx="22" fill="#cfcabd"/><rect x="35" y="18" width="52" height="64" rx="18" fill="${a}"/><rect x="35" y="34" width="52" height="34" fill="#23282a"/><path d="M35 68H87V66Q87 82 70 82H52Q35 82 35 68Z" fill="${b}"/>`,
+ro:(a,b)=>[22,42,62].map(y=>`<rect x="10" y="${y}" width="102" height="14" rx="7" fill="#eef0ea"/><rect x="10" y="${y+9}" width="102" height="5" rx="2" fill="#000" opacity=".14"/><rect x="24" y="${y+4}" width="70" height="5" fill="${b}"/>`).join(''),
+uv:(a,b)=>`<rect x="6" y="32" width="110" height="46" rx="5" fill="#a8a294"/><rect x="6" y="38" width="110" height="34" fill="${a}"/>${[45,55,65].map(y=>`<path d="M18 ${y}H104" stroke="#d9c8ff" stroke-width="9" opacity=".5"/><path d="M18 ${y}H104" stroke="#fff" stroke-width="3"/>`).join('')}`,
+drum:()=>`<rect x="8" y="34" width="96" height="36" rx="18" fill="#e2dfd4"/><rect x="8" y="56" width="96" height="14" rx="7" fill="#000" opacity=".14"/><path d="M26 34q10 18 0 36M44 34q10 18 0 36M62 34q10 18 0 36M80 34q10 18 0 36" stroke="#8d8674" stroke-width="3" fill="none"/><path d="M92 68L116 86H84Z" fill="#6f4c2c"/><rect x="20" y="70" width="10" height="14" fill="#a8a294"/><rect x="66" y="70" width="10" height="14" fill="#a8a294"/>`,
+press:()=>`<path d="M10 44H112M10 60H112" stroke="#eceae2" stroke-width="5"/>${[20,46,72,98].map(x=>`<circle cx="${x}" cy="36" r="8" fill="#a8a294"/><circle cx="${x}" cy="68" r="8" fill="#a8a294"/>`).join('')}<path d="M10 52H112" stroke="#6f4c2c" stroke-width="8"/>`,
+dig:()=>`<path d="M20 38Q61 2 102 38V84H20Z" fill="#cfcabd"/><path d="M86 28Q102 32 102 38V84H88Z" fill="#a8a294"/><path d="M26 46H84V80H26Z" fill="#6f4c2c"/><path d="M61 20V8H112" stroke="#e8c84a" stroke-width="5" fill="none"/>${bub(4,34,13)}`,
+chp:()=>`<rect x="14" y="40" width="80" height="42" rx="4" fill="#e2dfd4"/><rect x="82" y="40" width="12" height="42" fill="#b9b3a4"/><rect x="24" y="16" width="12" height="26" fill="#a8a294"/><path d="M62 46L48 64H60L52 78L72 58H60Z" fill="#e4572e"/>`};
+const art=(pic,a,b,pa,pb)=>`<svg viewBox="0 0 122 94" aria-hidden="true"><rect width="122" height="94" fill="#1b5a6d"/><rect y="51" width="20" height="12" fill="${pa}"/><rect x="102" y="51" width="20" height="12" fill="${pb}"/>${PIC[pic](a,b)}</svg>`;
+
+const start=D=>{
+let P,past=[],next=[],sel=null,ssel=null,ins=null,A=null,met='nh',R,preset='';
+const okP=p=>p&&Array.isArray(p.train)&&p.train.every(u=>U[u.t]&&u.p)&&p.sludge.every(u=>SU[u.t])&&p.inf&&p.lim&&p.cond&&p.price;
+const saved=()=>{try{return JSON.parse(localStorage.getItem('plantbuilder')||'null')}catch(e){return null}};
+const keepd=D&&okP(D.P)?D:saved();if(keepd&&okP(keepd.P)){P=keepd.P;A=okP(keepd.A)?keepd.A:null;met=keepd.met||met}else{P=mkP(PRE[2]);sel=P.train[5].id}
+if(D&&D.past){past=D.past;next=D.next||[]}
+const store=()=>{try{localStorage.setItem('plantbuilder',JSON.stringify({P,A,met}))}catch(e){}};
+window.claude?.hot?.snapshot(()=>({P,A,met,past:past.slice(-20),next}));
+const edit=fn=>{past.push(JSON.stringify(P));if(past.length>80)past.shift();next=[];fn();draw()};
+$('undo').onclick=()=>{next.push(JSON.stringify(P));P=JSON.parse(past.pop());ins=null;draw()};$('redo').onclick=()=>{past.push(JSON.stringify(P));P=JSON.parse(next.pop());ins=null;draw()};
+$('preset').innerHTML='<option value="">Choose a plant</option>'+PRE.map((p,i)=>`<option value="${i}">${p.n}</option>`).join('')+'<option value="x">Empty plant</option>';
+$('preset').onchange=e=>{const v=e.target.value;if(v==='')return;edit(()=>{const n=mkP({...(v=='x'?{t:[],s:[]}:PRE[v]),inf:P.inf});n.lim=P.lim;n.price=P.price;P=n;sel=ssel=ins=null});e.target.value=''};
+const place=(t,arr=P.train,rk=RANK)=>{if(t=='coag'){const m=arr.findIndex(u=>u.t=='mbr');if(m>=0)return m}const r=rk.indexOf(t);let k=0;arr.forEach((u,i)=>{if(rk.indexOf(u.t)<=r)k=i+1});return k};
+const make=(p,t,i)=>{const u=mkU(t),nx=p.train.slice(i).find(x=>['sec','mbr'].includes(x.t));u.p=U[t].size(inletOf(p,i),{T:p.inf.T},nx&&nx.t);return u};
+const add=(t,i)=>edit(()=>{const k=i??ins??place(t),u=make(P,t,k);P.train.splice(k,0,u);sel=u.id;if(ins!=null)ins=k+1});
+const move=(id,to)=>edit(()=>{const i=P.train.findIndex(u=>u.id==id),[u]=P.train.splice(i,1);P.train.splice(to>i?to-1:to,0,u);sel=id});
+const drop=id=>edit(()=>{const i=P.train.findIndex(u=>u.id==id);P.train.splice(i,1);sel=P.train[Math.min(i,P.train.length-1)]?.id;ins=null});
+// scoring: how far the average is above each limit
+const miss=(r,l)=>Object.keys(NM).filter(k=>l[k]!=null&&r.val[k]>l[k]*1.0001),gap=(r,l)=>miss(r,l).reduce((a,k)=>a+.3+Math.log10(r.val[k]/Math.max(1e-3,l[k])),0);
+
+const esc=s=>String(s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+const drawTrain=()=>{const by={};R.steps.forEach(x=>by[x.u.id]=x);let col=wc(R.s0),h=`<div class="end"><svg viewBox="0 0 96 94" aria-hidden="true"><rect width="96" height="94" fill="#1b5a6d"/><rect x="8" y="30" width="24" height="34" fill="#e8dcc4"/><path d="M4 32L20 16L36 32Z" fill="#c4593a"/><rect x="38" y="22" width="22" height="42" fill="#d9cdb4"/><path d="M42 28h5v5h-5zM51 28h5v5h-5zM42 40h5v5h-5zM51 40h5v5h-5zM15 42h9v9h-9z" fill="#1b5a6d"/><rect y="64" width="96" height="30" fill="#6d543c"/><rect x="0" y="51" width="96" height="12" fill="${col}" opacity="0"/><path d="M20 64V74H70V57H96" stroke="${col}" stroke-width="12" fill="none"/></svg><span>Sewage in<br>${cm(R.s0.q)} m³/d</span></div>`;
+ const pl=i=>`<button class="plus${ins===i?' on':''}" data-ins="${i}" style="--p:${col}" aria-label="Add a step here"><i>+</i></button>`;
+ P.train.forEach((u,i)=>{h+=pl(i);const x=by[u.id],d=U[u.t];let a=col,b=col,cl='';if(x){a=x.ml||x.u.t=='ana'||x.u.t=='anx'?x.ml?ML:col:col;b=x.ml?ML:wc(x.o);if(x.grp.length>1){const k=x.grp.indexOf(u.id);cl=' loop'+(k==0?' a':k==x.grp.length-1?' z':'')}}
+  const pa=col;if(x)col=b;h+=`<button class="t${cl}${u.off?' off':''}" draggable="true" data-id="${u.id}" data-i="${i}" aria-pressed="${sel==u.id}">${art(d.pic,x&&x.ml?ML:a,b,pa,col)}${x&&x.w?'<b class="bdg" title="Needs attention">!</b>':''}<span class="nm">${d.n}${u.off?' (bypassed)':''}</span></button>`});
+ h+=pl(P.train.length)+`<div class="end"><svg viewBox="0 0 96 94" aria-hidden="true"><rect width="96" height="94" fill="#1b5a6d"/><path d="M0 40Q30 26 60 36T96 32V94H0Z" fill="#6a8b55"/><path d="M30 94Q34 66 60 58T96 48V94Z" fill="${mix(col.slice(1),'63c6dd',.35)}"/><rect y="51" width="44" height="12" fill="#a8a294"/><rect y="53" width="46" height="8" fill="${col}"/></svg><span>To river or reuse<br>${cm(R.last.q)} m³/d</span></div>`;$('train').innerHTML=h};
+const field=(k,n,v,o)=>`<label for="${k}">${n}${Array.isArray(o)?`<select id="${k}">${o.map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select>`:`<input type="number" id="${k}" value="${v}" min="${o.a}" max="${o.b}" step="any">`}</label>`;
+const params=(u,d,pre)=>(d.pr||[]).map(([k,n,a,b])=>field(pre+k,n,u.p[k],Array.isArray(a)?a:{a,b})).join('');
+const drawInsp=()=>{const i=P.train.findIndex(u=>u.id==sel),u=P.train[i];if(!u){$('insp').innerHTML='<h2>Step details</h2><p>Select a step in the plant to change its size, move it or remove it.</p>';return}
+ const d=U[u.t],x=R.steps.find(y=>y.u.id==sel),g=x&&x.grp.length>1,m=g?R.steps.find(y=>x.grp.includes(y.u.id)&&y.r):x;
+ let t='';if(x){const cs=[['BOD',bod],['Solids',s=>s.tss],['Ammonia',s=>s.nh],['Nitrate',s=>s.no],['Phosphorus',tp],['E. coli',s=>s.ec]];t=`<table class="r" style="margin-top:14px"><thead><tr><th>${g?'Whole sludge loop':'This step'}, mg/L</th><th>In</th><th>Out</th></tr></thead><tbody>${cs.map(([n,q])=>`<tr><td>${n}</td><td>${n=='E. coli'?ec(q(x.inn)):fv(q(x.inn))}</td><td>${n=='E. coli'?ec(q(x.o)):fv(q(x.o))}</td></tr>`).join('')}</tbody></table>`}
+ const bio=m&&m.r?`<p class="note">Sludge loop: ${cm(m.r.X)} mg/L solids, ${fx(m.r.th,1)} days sludge age, ${fx(m.r.hrt,1)} hours in the tanks, ${cm(m.r.od)} kg/d oxygen.</p>`:'';
+ $('insp').innerHTML=`<div class="head"><h2>${d.n}</h2></div><div class="row"><button data-a="l"${i?'':' disabled'}>Move earlier</button><button data-a="r"${i<P.train.length-1?'':' disabled'}>Move later</button><button data-a="off" aria-pressed="${!!u.off}">Bypass</button><button data-a="x">Remove</button></div><p>${d.d}</p>${x&&x.w?`<p class="warn">${x.w}</p>`:''}<div class="fld" style="margin-top:14px">${params(u,d,'p_')}</div><p class="err" id="perr" role="status"></p><button data-a="size">Suggest size</button>${bio}${t}`};
+$('insp').onclick=e=>{const a=e.target.dataset.a,i=P.train.findIndex(u=>u.id==sel);if(!a)return;if(a=='l')move(sel,i-1);if(a=='r')move(sel,i+2);if(a=='x')drop(sel);if(a=='off')edit(()=>P.train[i].off=!P.train[i].off);if(a=='size')edit(()=>{const u=P.train[i],o=u.p,n=make({...P,train:P.train.filter((_,k)=>k!=i)},u.t,i).p;for(const k of ['ctl','dif','m','mm'])if(o[k]!=null&&n[k]!=null)n[k]=o[k];u.p=n});$('insp').querySelector(`[data-a="${a}"]`)?.focus()};
+const setp=(u,d,k,raw,err)=>{const f=d.pr.find(p=>p[0]==k);if(Array.isArray(f[2])){edit(()=>u.p[k]=raw);return}const v=+raw;if(raw===''||!Number.isFinite(v)||v<f[2]||v>f[3]){$(err).textContent=`${f[1].split(',')[0]} must be ${f[2].toLocaleString('en')} to ${f[3].toLocaleString('en')}. The last valid value is still used.`;return}edit(()=>u.p[k]=v)};
+$('insp').onchange=e=>{const id=e.target.id,u=P.train.find(u=>u.id==sel);setp(u,U[u.t],id.slice(2),e.target.value,'perr')};
+const drawPal=()=>{const at=ins==null?null:ins==0?'at the start':`after ${U[P.train[ins-1].t].n.toLowerCase()}`;$('palnote').innerHTML=at?`Choose a step to add it <b>${at}</b>. <button id="usual">Use the usual place instead</button>`:'Each step goes in its usual place and is sized for your flow. To choose the place, press a + between two steps, or drag. You can use the same step twice.';
+ $('pal').innerHTML=G.map((g,i)=>`<h3>${g}</h3><div class="row">${Object.entries(U).filter(([,d])=>d.g==i).map(([k,d])=>`<button draggable="true" data-t="${k}" title="${esc(d.d)}">${d.n}</button>`).join('')}</div>`).join('');const b=$('usual');if(b)b.onclick=()=>{ins=null;draw()}};
+$('pal').onclick=e=>{if(e.target.dataset.t){const y=e.target.dataset.t;add(y);$('pal').querySelector(`[data-t="${y}"]`)?.focus({preventScroll:true})}};
+$('train').onclick=e=>{const p=e.target.closest('[data-ins]'),t=e.target.closest('[data-id]');if(p){const i=+p.dataset.ins;ins=ins===i?null:i;draw();if(ins!=null&&$('palsec').getBoundingClientRect().top>innerHeight-160)$('palsec').scrollIntoView({behavior:'smooth'})}else if(t){sel=t.dataset.id;draw();$('train').querySelector(`[data-id="${sel}"]`)?.focus({preventScroll:true})}};
+$('train').onkeydown=e=>{const t=e.target.closest('[data-id]');if(t&&(e.key=='Delete'||e.key=='Backspace')){e.preventDefault();drop(t.dataset.id)}};
+let dg=null;const ds=e=>{const t=e.target.closest?.('[draggable]');if(!t)return;dg=t.dataset.t?{t:t.dataset.t}:{id:t.dataset.id};e.dataTransfer.setData('text/plain','step');e.dataTransfer.effectAllowed='all'};
+const slot=e=>{const p=e.target.closest('[data-ins]');if(p)return +p.dataset.ins;const t=e.target.closest('[data-id]');if(!t)return P.train.length;const r=t.getBoundingClientRect();return +t.dataset.i+(e.clientX>r.left+r.width/2?1:0)};
+$('train').ondragstart=$('pal').ondragstart=ds;document.addEventListener('dragend',()=>{dg=null;document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))});
+$('train').ondragover=e=>{if(!dg)return;e.preventDefault();const k=slot(e);document.querySelectorAll('.plus').forEach(x=>x.classList.toggle('over',+x.dataset.ins===k))};
+$('train').ondrop=e=>{if(!dg)return;e.preventDefault();const k=slot(e),d=dg;dg=null;if(d.t){ins=null;add(d.t,k)}else move(d.id,k)};
+// limits
+$('lims').innerHTML=LIM.map((l,i)=>`<button data-i="${i}">${l[0]}</button>`).join('');$('lims').onclick=e=>{const l=LIM[e.target.dataset.i];if(l)edit(()=>P.lim={...l[1]})};
+$('limt').onchange=e=>{const v=e.target.value,k=e.target.id.slice(2);if(v!==''&&!(+v>=0)){draw();return}edit(()=>P.lim[k]=v===''?null:+v)};
+const drawLim=()=>{const ms=miss(R,P.lim),n=Object.values(P.lim).filter(v=>v!=null).length;$('limt').innerHTML=Object.keys(NM).map(k=>`<tr><td>${NM[k]}${P.lim[k]==null?'':ms.includes(k)?'<br><b class="warn">Too high</b>':'<br><span style="color:var(--ok)">Meets limit</span>'}</td><td><b>${show(k,R.val[k])}</b></td><td>${show(k,R.pk[k])}</td><td><input type="number" id="l_${k}" min="0" step="any" value="${P.lim[k]??''}" aria-label="${NM[k]} limit"></td></tr>`).join('');
+ const nw=[...R.steps,...R.sl.out].filter(x=>x.w&&x.u.t!='ro').length+R.W.length;
+ $('verdict').innerHTML=(n?ms.length?`<div class="warn">Misses ${ms.length} of ${n} limits: ${ms.map(k=>NM[k].split(',')[0].toLowerCase().replace('bod','BOD').replace('e. coli','E. coli')).join(', ')}</div>`:`<div style="color:var(--ok)">Meets all ${n} limits</div>`:'<div>No limits set</div>')+`<span>${fx(R.e/R.s0.q,2)} kWh/m³</span><span>$${cm(R.cost)} a day to run</span>${nw?`<span>${nw} thing${nw>1?'s':''} to check</span>`:''}`};
+// suggestions are tested in the model before they are shown
+let sj;const suggest=()=>{clearTimeout(sj);sj=setTimeout(()=>{const base=gap(R,P.lim),ms=miss(R,P.lim),list=[],bw=x=>[...x.steps].filter(y=>y.w&&y.u.t!='ro').length+x.W.length;
+  const fail=P.cond.blow||P.cond.uv;if(!fail&&(ms.length||bw(R))){const has=x=>P.train.some(u=>!u.off&&x.includes(u.t));for(const t of RANK){if(['pump','eq','ro','oz'].includes(t)||has(['aer','ditch','sbr','mbbr','rbc','tf'])&&['ditch','sbr','aer','tf','rbc','lag'].includes(t)||t=='uf'&&has(['mbr']))continue;const i=place(t),q={...P,train:P.train.slice()};q.train.splice(i,0,make(P,t,i));const r=solve(q),g=gap(r,P.lim),dw=bw(R)-bw(r);if(g<base-.05&&dw>-2||ms.length==0&&dw>0&&g<=base)list.push({k:'add',t,i,r,s:(base-g)*10+(miss(r,P.lim).length?0:4)-(t=='wet'?3:0)+dw-(r.cost-R.cost)/Math.max(200,R.cost)*3,m:miss(r,P.lim).length})}}
+  if(!fail&&!ms.length)P.train.forEach((u,i)=>{if(u.off||u.t=='pump')return;const r=solve({...P,train:P.train.filter(x=>x!=u)});if(!miss(r,P.lim).length&&bw(r)<=bw(R)&&r.cost<R.cost)list.push({k:'del',u,r,s:(R.cost-r.cost)/R.cost})});
+  list.sort((a,b)=>b.s-a.s);const top=list.slice(0,4),W=[...R.W.map(w=>['Plant',w]),...R.steps.filter(x=>x.w).map(x=>[U[x.u.t].n,x.w,x.u.id])];
+  const dc=r=>{const d=r.cost-R.cost;return Math.abs(d)<1?'at about the same cost':`${d>0?'costs':'saves'} $${cm(Math.abs(d))} a day`};
+  $('sug').innerHTML=(W.length?`<ul style="padding-left:20px">${W.map(([n,w])=>`<li><b>${n}:</b> ${w}</li>`).join('')}</ul>`:'')+(top.length?`<p>${ms.length?'These single changes help most. Each one was tested in the model.':'These changes still meet your limits. Each one was tested in the model.'}</p><ul class="sug">${top.map((x,i)=>`<li><button data-i="${i}">${x.k=='add'?'Add':'Remove'} ${U[x.t||x.u.t].n}</button><span>${x.k=='add'?(ms.length?x.m?`${ms.length-x.m>0?`Fixes ${ms.length-x.m} of ${ms.length}`:'Gets closer'}, ${dc(x.r)}`:`Meets every limit, ${dc(x.r)}`:`Clears a problem, ${dc(x.r)}`):dc(x.r).replace(/^s/,'S')}</span></li>`).join('')}</ul>`:`<p>${fail?'Equipment is switched off as a test. Turn it back on to get suggestions.':ms.length?'No single added step fixes this. Check the sizes and order first, or try two steps together, such as carbon dosing with a denitrification filter.':W.length?'':'Nothing obvious to fix, and no step can be removed to save money.'}</p>`);
+  $('sug').onclick=e=>{const x=top[e.target.dataset.i];if(!x)return;ins=null;x.k=='add'?add(x.t,x.i):drop(x.u.id)}},120)};
+// inputs
+$('inf').innerHTML=[...INFF.map(([k,n,a,b])=>field('i_'+k,n,'',{a,b})),...PRI.map(([k,n,a,b])=>field('c_'+k,n,'',{a,b}))].join('');
+$('inf').onchange=e=>{const [z,k]=[e.target.id[0],e.target.id.slice(2)],f=(z=='i'?INFF:PRI).find(x=>x[0]==k),v=+e.target.value;if(e.target.value===''||!Number.isFinite(v)||v<f[2]||v>f[3]){$('ierr').textContent=`${f[1].split(',')[0]} must be ${f[2].toLocaleString('en')} to ${f[3].toLocaleString('en')}. The last valid value is still used.`;return}edit(()=>P[z=='i'?'inf':'price'][k]=v)};
+$('size').onclick=()=>edit(()=>sizeAll(P));
+$('conds').innerHTML='<span class="note">Test it with</span>'+COND.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');$('conds').onclick=e=>{const k=e.target.dataset.k;if(k)edit(()=>P.cond[k]=P.cond[k]?0:1)};
+// results
+const MET=[['nh','Ammonia leaving, mg/L',h=>h.s.nh,'nh'],['bod','BOD leaving, mg/L',h=>bod(h.s),'bod'],['tss','Solids leaving, mg/L',h=>h.s.tss,'tss'],['tn','Total nitrogen leaving, mg/L',h=>tn(h.s),'tn'],['tp','Phosphorus leaving, mg/L',h=>tp(h.s),'tp'],['q','Flow leaving, m³/h',h=>h.s.q/24],['blow','Blower power, kW',(h,i)=>R.blow[i]]];
+$('met').innerHTML=MET.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');$('met').onchange=e=>{met=e.target.value;store();day()};let hv=null;
+const day=()=>{const m=MET.find(x=>x[0]==met)||MET[0],el=$('day'),W=el.clientWidth,H=250,v=R.hr.map(m[2]),lm=m[3]&&P.lim[m[3]],mx0=Math.max(...v,1e-3),sl=lm!=null&&lm<mx0*6,mx=Math.max(mx0,sl?lm:0)*1.08;if(W<50)return;const e=Math.pow(10,Math.floor(Math.log10(mx/4))),st=[1,2,5,10].map(x=>x*e).find(x=>mx/x<=5)||10*e,top=Math.ceil(mx/st)*st,l=48,X=i=>l+i/23*(W-l-8),Y=q=>H-24-q/top*(H-36);let g='';
+ for(let k=0;k<=top/st+.01;k++)g+=`<path d="M${l} ${Y(k*st)}H${W}" stroke="var(--rule)"/><text x="${l-6}" y="${Y(k*st)+4}" text-anchor="end">${+(k*st).toPrecision(3)}</text>`;for(let i=0;i<24;i+=W<420?6:4)g+=`<text x="${X(i)}" y="${H-4}" text-anchor="${i?'middle':'start'}">${String(i).padStart(2,'0')}:00</text>`;
+ if(sl)g+=`<path d="M${l} ${Y(lm)}H${W}" stroke="var(--bad)" stroke-dasharray="6 5" stroke-width="2"/><text x="${W-4}" y="${Y(lm)-6}" text-anchor="end">Limit ${lm}</text>`;g+=`<path d="M${v.map((q,i)=>X(i).toFixed(1)+' '+Y(q).toFixed(1)).join('L')}" fill="none" stroke="var(--bar)" stroke-width="2.5" stroke-linejoin="round"/>`;let tp='';
+ if(hv!=null){const i=clamp(Math.round((hv-l)/(W-l-8)*23),0,23);g+=`<path d="M${X(i)} 8V${H-24}" stroke="var(--ink)"/><circle cx="${X(i)}" cy="${Y(v[i])}" r="4.5" fill="var(--bar)" stroke="var(--bg)" stroke-width="2"/>`;tp=`<div class="tip" style="${X(i)>W/2?`right:${W-X(i)+10}px`:`left:${X(i)+10}px`}">${String(i).padStart(2,'0')}:00, ${fv(v[i])}</div>`}
+ el.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${m[1]} over one day">${g}</svg>${tp}`};
+$('day').onpointermove=e=>{hv=e.clientX-$('day').getBoundingClientRect().left;day()};$('day').onpointerleave=()=>{hv=null;day()};
+const vol=p=>p.train.reduce((a,u)=>a+(u.off||!U[u.t].pr.some(x=>x[1].startsWith('Volume'))?0:u.p.V),0);
+const drawRes=()=>{$('kp').innerHTML=[[fx(R.e/R.s0.q,2),'kWh per m³ treated'],[cm(R.e),'kWh a day, after biogas power'],['$'+cm(R.cost),'a day for power, chemicals and disposal'],[fx(R.sl.wet,1),'tonnes of sludge a day to truck away'],[cm(vol(P)),'m³ of tanks']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ const rows=[['Sewage in',R.s0]];R.steps.forEach(x=>{if(x.last)rows.push([x.grp.length>1?x.grp.map((id,i)=>{const n=U[P.train.find(u=>u.id==id).t].n;return i?n.toLowerCase():n}).join(' + '):U[x.u.t].n,x.o])});
+ $('after').innerHTML='<thead><tr><th class="name">After</th>'+['BOD','Solids','Ammonia','Total N','Phosphorus','E. coli /100 mL'].map(t=>`<th>${t}</th>`).join('')+'</tr></thead><tbody>'+rows.map(([n,s])=>`<tr><td class="name"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:${wc(s)}"></span>${n}</td>${[bod(s),s.tss,s.nh,tn(s),tp(s)].map(v=>`<td>${fv(v)}</td>`).join('')}<td>${ec(s.ec)}</td></tr>`).join('')+'</tbody>';
+ const E=[...R.steps.map(x=>[U[x.u.t].n,x.e]),...R.sl.out.map(x=>[SU[x.u.t].n,x.e]),['Buildings and controls',R.eB]].filter(x=>Math.abs(x[1])>.5).sort((a,b)=>b[1]-a[1]),mx=Math.max(...E.map(x=>Math.abs(x[1])));$('en').innerHTML=E.map(([n,v])=>`<div class="${v<0?'mk':''}"><span>${n}</span><p><i style="width:${Math.abs(v)/mx*62}%"></i>${v<0?'makes '+cm(-v):cm(v)}</p></div>`).join('')+'<p class="note">kWh a day.</p>';
+ const I=[...P.train.filter(u=>!u.off).map(u=>U[u.t]),...P.sludge.filter(u=>!u.off).map(u=>SU[u.t])];$('ins').innerHTML='<thead><tr><th class="name">Step</th><th>Instruments</th><th>Main control</th></tr></thead><tbody>'+I.map(d=>`<tr><td class="name">${d.n}</td><td>${d.ins}</td><td>${d.lp}</td></tr>`).join('')+'</tbody>';
+ $('copy').onclick=e=>{const b=e.target;navigator.clipboard.writeText(['Step\tInstruments\tMain control',...I.map(d=>[d.n,d.ins,d.lp].join('\t'))].join('\n')).then(()=>b.textContent='Copied',()=>b.textContent='Copy blocked by browser').then(()=>setTimeout(()=>b.textContent='Copy table',1600))}};
+// sludge line
+const drawSl=()=>{let h=`<div class="end"><svg viewBox="0 0 96 94" aria-hidden="true"><rect width="96" height="94" fill="#1b5a6d"/><path d="M10 26H86L58 74H38Z" fill="#6f4c2c"/><path d="M48 70V57H96" stroke="#6f4c2c" stroke-width="12" fill="none"/></svg><span>Sludge from plant<br>${cm(R.steps.reduce((a,x)=>a+x.sl,0))} kg/d dry</span></div>`;const by={};R.sl.out.forEach(x=>by[x.u.id]=x);
+ P.sludge.forEach(u=>{const x=by[u.id];h+=`<span class="plus" style="--p:#6f4c2c"></span><button class="t${u.off?' off':''}" data-id="${u.id}" aria-pressed="${ssel==u.id}">${art(SU[u.t].pic,'#6f4c2c','#6f4c2c','#6f4c2c','#6f4c2c')}${x&&x.w?'<b class="bdg">!</b>':''}<span class="nm">${SU[u.t].n}${x?`<br>${fx(x.o.pc,x.o.pc<10?1:0)}% solids`:''}</span></button>`});
+ h+=`<span class="plus" style="--p:#6f4c2c"></span><div class="end"><svg viewBox="0 0 96 94" aria-hidden="true"><rect width="96" height="94" fill="#1b5a6d"/><rect x="6" y="34" width="56" height="34" fill="#e4572e"/><path d="M8 34Q34 14 60 34Z" fill="#6f4c2c"/><path d="M64 42H82L92 56V68H64Z" fill="#eceae2"/><rect y="78" width="96" height="16" fill="#4e6166"/><circle cx="22" cy="72" r="8" fill="#17252a"/><circle cx="78" cy="72" r="8" fill="#17252a"/></svg><span>Trucked away<br>${fx(R.sl.wet,1)} t/d</span></div>`;$('sltrain').innerHTML=h;
+ const i=P.sludge.findIndex(u=>u.id==ssel),u=P.sludge[i];if(!u){$('slinsp').innerHTML='<h2>Sludge step details</h2><p>Select a sludge step above to change, move or remove it.</p>'+(R.sl.x.n>1?`<p>Liquid from sludge treatment returns ${cm(R.sl.x.n)} kg/d of ammonia to the start of the plant. The model includes it.</p>`:'');return}
+ const d=SU[u.t],x=by[u.id];$('slinsp').innerHTML=`<h2>${d.n}</h2><div class="row" style="margin-top:14px"><button data-a="l"${i?'':' disabled'}>Move earlier</button><button data-a="r"${i<P.sludge.length-1?'':' disabled'}>Move later</button><button data-a="off" aria-pressed="${!!u.off}">Bypass</button><button data-a="x">Remove</button></div><p>${d.d}</p>${x&&x.w?`<p class="warn">${x.w}</p>`:''}${d.pr?`<div class="fld">${params(u,d,'s_')}</div><p class="err" id="serr" role="status"></p>`:''}${x?`<p>Dry solids ${cm(x.i.ts)} to ${cm(x.o.ts)} kg/d, thickness ${fx(x.i.pc,1)}% to ${fx(x.o.pc,1)}%.${x.h?` Sludge stays ${fx(x.h)} days.`:''}${x.u.t=='ad'?` Makes ${cm(x.o.gas)} m³/d of biogas.`:''}</p>`:''}`};
+$('slpal').innerHTML='<span class="note">Add</span>'+SR.map(k=>`<button data-t="${k}" title="${esc(SU[k].d)}">${SU[k].n}</button>`).join('');
+$('slpal').onclick=e=>{const t=e.target.dataset.t;if(t)edit(()=>{const u=mkU(t);P.sludge.splice(place(t,P.sludge,SR),0,u);if(SU[t].size){const k=P.sludge.indexOf(u),x=sludge(P.sludge.slice(0,k),R.steps.reduce((a,y)=>a+y.sl,0),{T:P.inf.T}).x;u.p=SU[t].size(x)}ssel=u.id})};
+$('sltrain').onclick=e=>{const t=e.target.closest('[data-id]');if(t){ssel=t.dataset.id;draw();$('sltrain').querySelector(`[data-id="${ssel}"]`)?.focus({preventScroll:true})}};
+$('slinsp').onclick=e=>{const a=e.target.dataset.a,i=P.sludge.findIndex(u=>u.id==ssel),L=()=>P.sludge;if(!a)return;edit(()=>{if(a=='l')L().splice(i-1,0,L().splice(i,1)[0]);if(a=='r')L().splice(i+1,0,L().splice(i,1)[0]);if(a=='off')L()[i].off=!L()[i].off;if(a=='x'){L().splice(i,1);ssel=null}})};
+$('slinsp').onchange=e=>{const u=P.sludge.find(u=>u.id==ssel);setp(u,SU[u.t],e.target.id.slice(2),e.target.value,'serr')};
+// comparison
+$('keep').onclick=()=>{A=JSON.parse(JSON.stringify(P));draw()};
+const drawCmp=()=>{if(!A){$('cmp').innerHTML='<p>Keep the current plant as design A, then change something. Both designs are shown here side by side, under the same sewage, limits and test conditions.</p>';return}const a=solve({...A,inf:P.inf,cond:P.cond,price:P.price}),rows=[['Steps',x=>x.steps.length,0],...Object.keys(NM).filter(k=>k!='una').map(k=>[NM[k],x=>x.val[k],k]),['Energy, kWh/m³',x=>x.e/x.s0.q,2],['Running cost, $ a day',x=>x.cost,0],['Sludge, tonnes a day',x=>x.sl.wet,1]],s=(v,d)=>typeof d=='string'?show(d,v):d?fx(v,d):cm(v);
+ $('cmp').innerHTML=`<table class="r"><thead><tr><th></th><th>Design A</th><th>Current</th></tr></thead><tbody>${rows.map(([n,q,d])=>`<tr><td>${n}</td><td>${s(q(a),d)}</td><td><b>${s(q(R),d)}</b></td></tr>`).join('')}<tr><td>Limits missed</td><td>${miss(a,P.lim).length}</td><td><b>${miss(R,P.lim).length}</b></td></tr></tbody></table><button id="back" style="margin-top:14px">Load design A</button>`;$('back').onclick=()=>edit(()=>{const k=P;P=JSON.parse(JSON.stringify(A));P.inf=k.inf;P.lim=k.lim;P.price=k.price;P.cond=k.cond;sel=ssel=ins=null})};
+const draw=()=>{if(ins>P.train.length)ins=null;R=solve(P);drawTrain();drawInsp();drawPal();drawLim();drawRes();drawSl();drawCmp();day();suggest();store();$('undo').disabled=!past.length;$('redo').disabled=!next.length;
+ for(const [k] of INFF)$('i_'+k).value=P.inf[k];for(const [k] of PRI)$('c_'+k).value=P.price[k];$('ierr').textContent='';$('conds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',!!P.cond[b.dataset.k]))};
+draw();const ro=new ResizeObserver(()=>day());ro.observe($('day'));
+window.__plant={get P(){return P},get R(){return R},solve};
+};
+const hot=window.claude?.hot;hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script></body></html>
