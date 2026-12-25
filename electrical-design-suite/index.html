@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Electrical Design Suite</title>
+<link rel="icon" href="data:,">
+<style>:root { color-scheme: light dark;
+  --bg: #f3f5f4; --panel: #fff; --ink: #18221f; --muted: #56635e; --line: #cdd5d1; --accent: #0b6350; --on-accent: #fff; --warn-bg: #fff3d1; --warn-ink: #5a4100; --bad: #a92b1d; }
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #121715; --panel: #1b2220; --ink: #e6ece9; --muted: #9daba5; --line: #35403c; --accent: #6cc9b0; --on-accent: #0c1512; --warn-bg: #362b0d; --warn-ink: #f2dca0; --bad: #ff9a8c; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1120px; padding: 20px; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: baseline; border-bottom: 1px solid var(--line); }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 17px; margin: 0 0 14px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+nav button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 8px 0; }
+nav button[aria-current=page] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.notice { background: var(--warn-bg); color: var(--warn-ink); padding: 10px 14px; border-radius: 6px; margin: 16px 0; }
+.split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; min-width: 0; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 14px; align-items: end; }
+label { display: block; font-size: 13px; color: var(--muted); }
+label.check { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 14px; min-height: 38px; }
+input:not([type=checkbox]), select { display: block; width: 100%; height: 38px; margin-top: 4px; padding: 0 9px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; }
+button { font: inherit; cursor: pointer; padding: 8px 14px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.headline { font-size: 25px; font-weight: 650; line-height: 1.25; margin: 0 0 14px; }
+dl { margin: 0; }
+dl div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid var(--line); }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.error { color: var(--bad); }
+.note { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+.save { display: flex; gap: 10px; align-items: end; margin-top: 16px; }
+.save label { flex: 1; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-size: 13px; font-weight: 500; border: 0; white-space: nowrap; }
+td select, td input:not([type=checkbox]) { margin: 0; min-width: 84px; }
+td select[name=size] { min-width: 124px; }
+@media (max-width: 760px) { body { padding: 14px; } .split { grid-template-columns: minmax(0, 1fr); } }
+@media print { nav, .actions, .no-print { display: none !important; } body { max-width: none; padding: 0; background: #fff; color: #000; } .panel { border: 0; padding: 0; background: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Electrical Design Suite</h1>
+  <nav id="tabs" aria-label="Calculators"></nav>
+</header>
+<p class="notice"><strong>Preliminary design aid.</strong> The built-in tables have not been checked against the published Canadian Electrical Code. Verify every result against your copy before use.</p>
+<main id="main"></main>
+<script>/*
+ * Design data. Every lookup value used by the calculators lives in this file.
+ *
+ * STATUS: entered without access to the published code. Check each table against
+ * your copy of CSA C22.1 (CEC Part I) before using results for real work.
+ * See the checklist in README.md.
+ */
+(function (root) {
+  const SIZES = ['14', '12', '10', '8', '6', '4', '3', '2', '1', '1/0', '2/0', '3/0', '4/0',
+    '250', '300', '350', '400', '500', '600', '750', '1000'];
+  // Turn a list in SIZES order into { size: value }; null = size not offered.
+  const bySize = (values) => {
+    if (values.length !== SIZES.length) throw new Error('table length mismatch');
+    return Object.fromEntries(SIZES.map((s, i) => [s, values[i]]));
+  };
+
+  const T = {
+    SIZES,
+
+    // Conductor cross-section, mm2 (AWG definition; kcmil x 0.5067)
+    AREA_MM2: bySize([2.08, 3.31, 5.26, 8.37, 13.3, 21.2, 26.7, 33.6, 42.4, 53.5, 67.4, 85.0, 107,
+      127, 152, 177, 203, 253, 304, 380, 507]),
+
+    // CEC Table 2 (copper) and Table 4 (aluminum): max 3 conductors in raceway or cable, 30 C ambient
+    AMPACITY: {
+      Cu: {
+        60: bySize([15, 20, 30, 40, 55, 70, 85, 95, 110, 125, 145, 165, 195, 215, 240, 260, 280, 320, 350, 400, 455]),
+        75: bySize([20, 25, 35, 50, 65, 85, 100, 115, 130, 150, 175, 200, 230, 255, 285, 310, 335, 380, 420, 475, 545]),
+        90: bySize([25, 30, 40, 55, 75, 95, 115, 130, 145, 170, 195, 225, 260, 290, 320, 350, 380, 430, 475, 535, 615]),
+      },
+      Al: {
+        60: bySize([null, 15, 25, 35, 40, 55, 65, 75, 85, 100, 115, 130, 150, 170, 195, 210, 225, 260, 285, 320, 375]),
+        75: bySize([null, 20, 30, 40, 50, 65, 75, 90, 100, 120, 135, 155, 180, 205, 230, 250, 270, 310, 340, 385, 445]),
+        90: bySize([null, 25, 35, 45, 55, 75, 85, 100, 115, 135, 150, 175, 205, 230, 260, 280, 305, 350, 385, 435, 500]),
+      },
+    },
+
+    // CEC Table 5C: [max current-carrying conductors, factor]
+    GROUPING: [[3, 1], [6, 0.8], [24, 0.7], [42, 0.6], [Infinity, 0.5]],
+
+    // CEC Rule 14-104(2): overcurrent limits for small conductors
+    SMALL_CONDUCTOR_MAX_OCPD: { Cu: { 14: 15, 12: 20, 10: 30 }, Al: { 12: 15, 10: 25 } },
+
+    // AC resistance (75 C) and reactance, ohm/km, conductors in non-metallic raceway
+    R_OHM_KM: {
+      Cu: bySize([10.2, 6.6, 3.9, 2.56, 1.61, 1.02, 0.82, 0.62, 0.49, 0.39, 0.33, 0.253, 0.203,
+        0.171, 0.144, 0.125, 0.108, 0.089, 0.075, 0.062, 0.049]),
+      Al: bySize([null, 10.5, 6.6, 4.3, 2.66, 1.67, 1.31, 1.05, 0.82, 0.66, 0.52, 0.43, 0.33,
+        0.279, 0.233, 0.2, 0.177, 0.141, 0.118, 0.095, 0.075]),
+    },
+    X_OHM_KM: bySize([0.19, 0.177, 0.164, 0.171, 0.167, 0.157, 0.154, 0.148, 0.151, 0.144, 0.141, 0.138, 0.135,
+      0.135, 0.135, 0.131, 0.131, 0.128, 0.128, 0.125, 0.121]),
+
+    OCPD: [15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200, 225, 250,
+      300, 350, 400, 450, 500, 600, 700, 800, 1000, 1200],
+
+    // CEC Table 16: [max overcurrent device rating A, copper bonding conductor]
+    BONDING_CU: [[20, '14'], [30, '12'], [60, '10'], [100, '8'], [200, '6'], [300, '4'], [400, '3'],
+      [500, '2'], [600, '1'], [800, '1/0'], [1000, '2/0'], [1200, '3/0']],
+
+    // Insulation: temperature rating and overall diameter, mm
+    INSULATION: {
+      RW90: {
+        label: 'RW90 XLPE, unjacketed, 600 V', temp: 90,
+        od: bySize([3.378, 3.861, 4.47, 5.994, 6.96, 8.179, 8.89, 9.703, 11.23, 12.24, 13.41, 14.73, 16.21,
+          17.91, 19.3, 20.6, 21.79, 23.95, 26.75, 29.41, 33.32]),
+      },
+      T90: { label: 'T90 nylon (dry)', temp: 90 },
+      TWN75: { label: 'TWN75 (wet)', temp: 75 },
+    },
+
+    // Conduit internal diameter, mm: [trade size, ID]
+    CONDUIT: {
+      EMT: [[16, 15.8], [21, 20.9], [27, 26.6], [35, 35.1], [41, 40.9], [53, 52.5], [63, 69.4], [78, 85.2], [91, 97.4], [103, 110.1]],
+      Rigid: [[16, 16.1], [21, 21.2], [27, 27.0], [35, 35.4], [41, 41.2], [53, 52.9], [63, 63.2], [78, 78.5], [91, 90.7], [103, 102.9]],
+      PVC: [[16, 15.3], [21, 20.4], [27, 26.1], [35, 34.5], [41, 40.4], [53, 52.0], [63, 62.1], [78, 77.3], [91, 89.4], [103, 101.5]],
+    },
+
+    // CEC Table 44: three-phase motor full-load current, A. 208 V is 230 V + 10 %.
+    MOTOR_HP: [0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200],
+    MOTOR_FLA: {
+      230: [2.2, 3.2, 4.2, 6, 6.8, 9.6, 15.2, 22, 28, 42, 54, 68, 80, 104, 130, 154, 192, 248, 312, 360, 480],
+      460: [1.1, 1.6, 2.1, 3, 3.4, 4.8, 7.6, 11, 14, 21, 27, 34, 40, 52, 65, 77, 96, 124, 156, 180, 240],
+      575: [0.9, 1.3, 1.7, 2.4, 2.7, 3.9, 6.1, 9, 11, 17, 22, 27, 32, 41, 52, 62, 77, 99, 125, 144, 192],
+    },
+
+    // CEC Table 29: maximum overcurrent device, squirrel-cage motor, full-voltage start
+    MOTOR_OCPD: {
+      breaker: { label: 'Inverse-time breaker', factor: 2.5 },
+      tdFuse: { label: 'Time-delay fuse', factor: 1.75 },
+      ntdFuse: { label: 'Non-time-delay fuse', factor: 3.0 },
+    },
+
+    // NEMA full-voltage starter: [size, max hp]
+    NEMA: {
+      208: [['00', 1.5], ['0', 3], ['1', 7.5], ['2', 10], ['3', 25], ['4', 40], ['5', 75], ['6', 150]],
+      230: [['00', 1.5], ['0', 3], ['1', 7.5], ['2', 15], ['3', 30], ['4', 50], ['5', 100], ['6', 200]],
+      460: [['00', 2], ['0', 5], ['1', 10], ['2', 25], ['3', 50], ['4', 100], ['5', 200], ['6', 400]],
+      575: [['00', 2], ['0', 5], ['1', 10], ['2', 25], ['3', 50], ['4', 100], ['5', 200], ['6', 400]],
+    },
+  };
+  T.INSULATION.T90.od = T.INSULATION.TWN75.od = bySize([2.819, 3.302, 4.166, 5.486, 6.452, 8.23, 8.941, 9.754,
+    11.33, 12.34, 13.51, 14.83, 16.31, 18.06, 19.46, 20.75, 21.95, 24.1, 26.7, 29.36, 33.27]);
+
+  if (typeof module !== 'undefined') module.exports = T;
+  else root.EDS_TABLES = T;
+})(globalThis);
+</script>
+<script>/* Calculation engine: pure functions, no DOM. Lengths in m, currents in A. */
+(function (root) {
+  const T = typeof module !== 'undefined' ? require('./tables.js') : root.EDS_TABLES;
+
+  const need = (ok, message) => { if (!ok) throw new Error(message); };
+  const positive = (v, name) => need(Number.isFinite(v) && v > 0, `${name} must be greater than zero.`);
+  const EPS = 1e-9;
+
+  // Same relation the code's correction table is built from; ambient is rounded up to the next 5 C row.
+  function ambientFactor(ambient, rating) {
+    need(Number.isFinite(ambient), 'Enter an ambient temperature.');
+    const row = Math.ceil(ambient / 5) * 5;
+    if (row <= 30) return 1; // no credit taken for cool locations
+    need(row < rating, `Ambient is too hot for ${rating} °C insulation.`);
+    return Math.round(Math.sqrt((rating - row) / (rating - 30)) * 100) / 100;
+  }
+
+  function groupingFactor(n) {
+    need(Number.isInteger(n) && n > 0, 'Current-carrying conductors must be a whole number.');
+    return T.GROUPING.find(([max]) => n <= max)[1];
+  }
+
+  // Lower of the derated ampacity and the underated ampacity at the termination temperature.
+  function ampacity({ size, material, insulation, ambient, grouped, termination, sets = 1 }) {
+    const rating = T.INSULATION[insulation].temp;
+    const base = T.AMPACITY[material][rating][size];
+    if (base == null) return null;
+    const derated = base * ambientFactor(ambient, rating) * groupingFactor(grouped);
+    const limit = T.AMPACITY[material][Math.min(termination, rating)][size];
+    return Math.min(derated, limit) * sets;
+  }
+
+  function loadCurrent({ value, unit, voltage, phases, pf }) {
+    positive(value, 'Load');
+    const k = phases === 3 ? Math.sqrt(3) : 1;
+    if (unit === 'A') return value;
+    if (unit === 'kVA') return (value * 1000) / (k * voltage);
+    return (value * 1000) / (k * voltage * pf);
+  }
+
+  function voltageDrop({ current, length, size, material, voltage, phases, pf, sets = 1 }) {
+    positive(current, 'Current');
+    positive(length, 'Length');
+    positive(voltage, 'Voltage');
+    need(pf > 0 && pf <= 1, 'Power factor must be between 0 and 1.');
+    const r = T.R_OHM_KM[material][size];
+    need(r != null, `${size} is not available in this material.`);
+    const z = r * pf + T.X_OHM_KM[size] * Math.sqrt(1 - pf * pf);
+    const k = phases === 3 ? Math.sqrt(3) : 2;
+    const volts = (k * (current / sets) * (length / 1000) * z);
+    return { volts, percent: (volts / voltage) * 100, atLoad: voltage - volts };
+  }
+
+  const nextOcpd = (amps) => T.OCPD.find((r) => r >= amps - EPS) ?? null;
+  const bondingSize = (ocpd) => T.BONDING_CU.find(([max]) => ocpd <= max)?.[1] ?? null;
+
+  // items: [{ insulation, size, qty, od? }]
+  function conduitFill({ items, conduit }) {
+    const used = items.filter((i) => i.qty > 0);
+    need(used.length > 0, 'Add at least one conductor.');
+    let count = 0;
+    let area = 0;
+    for (const i of used) {
+      need(Number.isInteger(i.qty), 'Quantities must be whole numbers.');
+      const od = i.od || T.INSULATION[i.insulation].od[i.size];
+      positive(od, 'Diameter');
+      count += i.qty;
+      area += (i.qty * Math.PI * od * od) / 4;
+    }
+    const limit = count === 1 ? 0.53 : count === 2 ? 0.31 : 0.4;
+    const options = T.CONDUIT[conduit].map(([trade, id]) => {
+      const inner = (Math.PI * id * id) / 4;
+      return { trade, percent: (area / inner) * 100, ok: area <= inner * limit + EPS };
+    });
+    return { count, area, limit: limit * 100, options, selected: options.find((o) => o.ok) ?? null };
+  }
+
+  function raceway(i, size, ocpd) {
+    const bond = bondingSize(ocpd);
+    const items = [{ insulation: i.insulation, size, qty: i.phases === 3 ? 3 : 2 }];
+    if (i.neutral && i.phases === 3) items.push({ insulation: i.insulation, size, qty: 1 });
+    if (bond) items.push({ insulation: i.insulation, size: bond, qty: 1 });
+    return { bond, conduit: conduitFill({ items, conduit: i.conduit }) };
+  }
+
+  // Smallest size passing every check; remembers what the last rejected size failed on.
+  function pickSize(i, checks) {
+    let governing = 'Minimum size';
+    for (const size of T.SIZES) {
+      if (T.R_OHM_KM[i.material][size] == null) continue;
+      if (i.sets > 1 && T.SIZES.indexOf(size) < T.SIZES.indexOf('1/0')) continue;
+      const amps = ampacity({ ...i, size });
+      const failed = checks.find((c) => !c.pass(size, amps));
+      if (!failed) return { size, ampacity: amps, governing };
+      governing = failed.name;
+    }
+    throw new Error(`No single size up to 1000 kcmil works (limited by: ${governing.toLowerCase()}). Try more parallel sets.`);
+  }
+
+  function validateCommon(i) {
+    positive(i.length, 'Length');
+    positive(i.maxDrop, 'Voltage drop limit');
+    need(Number.isInteger(i.sets) && i.sets >= 1, 'Parallel sets must be a whole number.');
+  }
+
+  function sizeFeeder(i) {
+    validateCommon(i);
+    need(i.pf > 0 && i.pf <= 1, 'Power factor must be between 0 and 1.');
+    const current = loadCurrent(i);
+    const design = i.continuous ? current / 0.8 : current;
+    const ocpd = nextOcpd(design);
+    need(ocpd, 'Load is above the 1200 A limit of this tool.');
+    const drop = (size) => voltageDrop({ ...i, size, current });
+    const small = T.SMALL_CONDUCTOR_MAX_OCPD[i.material];
+    const pick = pickSize(i, [
+      { name: 'Ampacity', pass: (s, a) => a >= design - EPS },
+      { name: 'Overcurrent protection', pass: (s, a) => a >= ocpd - EPS && (i.sets > 1 || !small[s] || ocpd <= small[s]) },
+      { name: 'Voltage drop', pass: (s) => drop(s).percent <= i.maxDrop + EPS },
+    ]);
+    return { current, design, ocpd, ...pick, drop: drop(pick.size), ...raceway(i, pick.size, ocpd) };
+  }
+
+  function motorFla(hp, voltage) {
+    const idx = T.MOTOR_HP.indexOf(hp);
+    need(idx >= 0, 'Pick a standard motor size.');
+    return voltage === 208 ? T.MOTOR_FLA[230][idx] * 1.1 : T.MOTOR_FLA[voltage][idx];
+  }
+
+  // Motor nameplate voltage -> nominal system voltage
+  const SYSTEM_VOLTAGE = { 208: 208, 230: 240, 460: 480, 575: 600 };
+
+  const overloadMax = (nameplate, serviceFactor) => nameplate * (serviceFactor >= 1.15 ? 1.25 : 1.15);
+
+  function sizeMotor(input) {
+    const i = { ...input, phases: 3, neutral: false, sets: 1, pf: 0.85 };
+    validateCommon(i);
+    const fla = motorFla(i.hp, i.motorVoltage);
+    const voltage = SYSTEM_VOLTAGE[i.motorVoltage];
+    const nameplate = i.nameplate || fla;
+    positive(nameplate, 'Nameplate current');
+    const design = 1.25 * fla;
+    const maxOcpd = T.MOTOR_OCPD[i.device].factor * fla;
+    // Round DOWN so the table maximum is never exceeded; 15 A is the smallest considered.
+    const ocpd = T.OCPD.filter((r) => r <= maxOcpd + EPS).pop() ?? 15;
+    need(maxOcpd <= 1200, 'Overcurrent device is above the 1200 A limit of this tool.');
+    const drop = (size) => voltageDrop({ ...i, voltage, size, current: fla });
+    const pick = pickSize(i, [
+      { name: 'Ampacity', pass: (s, a) => a >= design - EPS },
+      { name: 'Voltage drop', pass: (s) => drop(s).percent <= i.maxDrop + EPS },
+    ]);
+    return {
+      fla, voltage, design, maxOcpd, ocpd, ...pick, drop: drop(pick.size),
+      startDrop: voltageDrop({ ...i, voltage, size: pick.size, current: 6 * fla, pf: 0.3 }),
+      overload: overloadMax(nameplate, i.serviceFactor),
+      disconnect: 1.15 * fla,
+      starter: T.NEMA[i.motorVoltage].find(([, hp]) => i.hp <= hp)?.[0] ?? null,
+      ...raceway(i, pick.size, ocpd),
+    };
+  }
+
+  // Motor on a drive: input cable (supply to drive) and output cable (drive to motor), each in its own conduit.
+  // Optional: inputCurrent and maxDevice from the drive nameplate or manual.
+  function sizeVfd(input) {
+    const i = { ...input, phases: 3, neutral: false, sets: 1 };
+    positive(i.inLength, 'Input length');
+    positive(i.outLength, 'Output length');
+    positive(i.maxDrop, 'Voltage drop limit');
+    const fla = motorFla(i.hp, i.motorVoltage);
+    const voltage = SYSTEM_VOLTAGE[i.motorVoltage];
+    const nameplate = i.nameplate || fla;
+    positive(nameplate, 'Nameplate current');
+    const inputCurrent = i.inputCurrent || fla;
+    positive(inputCurrent, 'Drive input current');
+    if (i.maxDevice) positive(i.maxDevice, 'Maximum device');
+
+    // In bypass the input cable carries the motor directly, so it must suit both currents.
+    const lineCurrent = i.bypass ? Math.max(inputCurrent, fla) : inputCurrent;
+    const tableMax = T.MOTOR_OCPD[i.device].factor * fla;
+    const maxOcpd = i.maxDevice ? Math.min(i.maxDevice, tableMax) : tableMax;
+    need(maxOcpd <= 1200, 'Overcurrent device is above the 1200 A limit of this tool.');
+    const ocpd = T.OCPD.filter((r) => r <= maxOcpd + EPS).pop() ?? (i.maxDevice ? null : 15);
+    need(ocpd, 'The drive needs a device smaller than 15 A, which this tool does not cover.');
+    need(ocpd >= 1.25 * lineCurrent - EPS,
+      `The largest allowed device (${ocpd} A) is below 125% of the input current. Check the drive data or device type.`);
+
+    const section = (current, length, pf) => {
+      const design = 1.25 * current;
+      const pick = pickSize(i, [{ name: 'Ampacity', pass: (s, a) => a >= design - EPS }]);
+      const drop = (size) => voltageDrop({ ...i, voltage, current, length, pf, size });
+      return { current, length, design, ...pick, drop: drop(pick.size), dropAt: drop };
+    };
+    const line = section(lineCurrent, i.inLength, i.bypass ? 0.85 : 0.95);
+    const load = section(fla, i.outLength, 0.85);
+
+    // Both cables share one limit: enlarge whichever is losing more until the total fits.
+    const total = () => line.drop.percent + load.drop.percent;
+    while (total() > i.maxDrop + EPS) {
+      const bigger = [line, load].sort((a, b) => b.drop.percent - a.drop.percent)
+        .map((s) => [s, T.SIZES[T.SIZES.indexOf(s.size) + 1]]).find(([, next]) => next);
+      need(bigger, 'No size up to 1000 kcmil meets the voltage drop limit.');
+      const [s, size] = bigger;
+      Object.assign(s, { size, ampacity: ampacity({ ...i, size }), drop: s.dropAt(size), governing: 'Voltage drop' });
+    }
+    for (const s of [line, load]) {
+      delete s.dropAt;
+      Object.assign(s, raceway(i, s.size, ocpd));
+    }
+    return {
+      fla, voltage, inputCurrent, inputEstimated: !i.inputCurrent, deviceUnconfirmed: !i.maxDevice,
+      maxOcpd, ocpd, line, load, totalDrop: total(), bond: line.bond,
+      overload: overloadMax(nameplate, i.serviceFactor), disconnect: 1.15 * Math.max(lineCurrent, fla),
+    };
+  }
+
+  const api = { ambientFactor, groupingFactor, ampacity, loadCurrent, voltageDrop, nextOcpd, bondingSize,
+    conduitFill, sizeFeeder, motorFla, sizeMotor, sizeVfd };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.EDS_CALC = api;
+})(globalThis);
+</script>
+<script>/* Interface: forms are described as data, results are recalculated on every change. */
+(function () {
+  const T = EDS_TABLES;
+  const C = EDS_CALC;
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const fmt = (n, d = 1) => Number(n.toFixed(d)).toLocaleString('en-CA');
+  const wire = (s) => (/^\d{3,}$/.test(s) ? `${s} kcmil` : `#${s} AWG`).replace(/#(\d\/0)/, '$1');
+  const METAL = { Cu: 'copper', Al: 'aluminum' };
+
+  // ---- storage ----
+  const KEY = 'electrical-design-suite';
+  let state = { inputs: {}, schedule: [] };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && Array.isArray(saved.schedule)) state = { inputs: saved.inputs || {}, schedule: saved.schedule };
+  } catch { /* unreadable or blocked storage: start empty */ }
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; } };
+
+  // ---- field definitions ----
+  const num = (name, label, value, step = 'any') => ({ name, label, value, type: 'number', step });
+  const pick = (name, label, value, options) => ({ name, label, value, type: 'select', options });
+  const check = (name, label, value) => ({ name, label, value, type: 'checkbox' });
+  const SYSTEMS = [['120/1', '120 V, 1-phase'], ['208/1', '208 V, 1-phase'], ['240/1', '240 V, 1-phase'], ['347/1', '347 V, 1-phase'],
+    ['208/3', '208 V, 3-phase'], ['240/3', '240 V, 3-phase'], ['480/3', '480 V, 3-phase'], ['600/3', '600 V, 3-phase']];
+  const material = pick('material', 'Conductor', 'Cu', [['Cu', 'Copper'], ['Al', 'Aluminum']]);
+  const insulation = pick('insulation', 'Insulation', 'RW90', Object.entries(T.INSULATION).map(([k, v]) => [k, v.label]));
+  const conduit = pick('conduit', 'Conduit', 'EMT', [['EMT', 'EMT'], ['Rigid', 'Rigid metal'], ['PVC', 'Rigid PVC']]);
+  const install = [
+    material, insulation,
+    pick('termination', 'Termination rating', '75', [['60', '60 °C'], ['75', '75 °C'], ['90', '90 °C']]),
+    num('ambient', 'Ambient (°C)', 30),
+    num('grouped', 'Current-carrying conductors', 3, 1),
+    num('length', 'One-way length (m)', 30),
+    num('maxDrop', 'Voltage drop limit (%)', 3),
+    conduit,
+  ];
+
+  const motorFields = [
+    pick('hp', 'Motor (hp)', '50', T.MOTOR_HP.map((h) => [String(h), String(h)])),
+    pick('motorVoltage', 'Motor voltage', '575', [['208', '208 V'], ['230', '230 V'], ['460', '460 V'], ['575', '575 V']]),
+    num('nameplate', 'Nameplate FLA (optional)', ''),
+    pick('serviceFactor', 'Service factor', '1.15', [['1.15', '1.15 or more'], ['1', 'Below 1.15']]),
+    pick('device', 'Overcurrent device', 'breaker', Object.entries(T.MOTOR_OCPD).map(([k, d]) => [k, d.label])),
+  ];
+
+  const parseSystem = (v) => { const [voltage, phases] = v.system.split('/').map(Number); return { ...v, voltage, phases }; };
+  const numeric = (v) => ({ ...v, termination: Number(v.termination) });
+
+  const motorInput = (v) => ({ ...numeric(v), hp: Number(v.hp), motorVoltage: Number(v.motorVoltage), serviceFactor: Number(v.serviceFactor) });
+
+  const conduitShort = (f) => (f.selected ? `${f.selected.trade} mm` : '>103 mm');
+  const conduitText = (f) => (f.selected ? `${f.selected.trade} mm (${fmt(f.selected.percent)}% full)` : 'Larger than 103 mm');
+  const dropText = (d) => `${fmt(d.volts)} V (${fmt(d.percent, 2)}%)`;
+
+  const CALCS = {
+    feeder: {
+      title: 'Feeder or branch circuit',
+      fields: [
+        num('value', 'Load', 100), pick('unit', 'Load unit', 'A', [['A', 'A'], ['kW', 'kW'], ['kVA', 'kVA']]),
+        pick('system', 'System', '600/3', SYSTEMS), num('pf', 'Power factor', 0.9, 0.01),
+        ...install, num('sets', 'Parallel sets', 1, 1),
+        check('continuous', 'Continuous load', true), check('neutral', 'Include neutral (3-phase)', false),
+      ],
+      run(v) {
+        const i = parseSystem(numeric(v));
+        const r = C.sizeFeeder(i);
+        const cable = `${i.sets > 1 ? `${i.sets} sets of ` : ''}${wire(r.size)} ${METAL[i.material]}`;
+        return {
+          headline: `${cable}, ${r.ocpd} A breaker`,
+          rows: [['Load current', `${fmt(r.current)} A`],
+            ['Design current', `${fmt(r.design)} A`],
+            ['Conductor ampacity, corrected', `${fmt(r.ampacity)} A`],
+            ['Size set by', r.governing],
+            ['Voltage drop', dropText(r.drop)],
+            ['Voltage at load', `${fmt(r.drop.atLoad)} V`],
+            ['Bonding conductor, copper', r.bond ? wire(r.bond) : 'Check code'],
+            [i.sets > 1 ? 'Conduit, each set' : 'Conduit', `${conduitText(r.conduit)} ${i.conduit}`]],
+          note: `${i.continuous ? 'Continuous load is held to 80% of the breaker and conductor rating. ' : ''}${i.sets > 1 ? 'Each set is assumed to have its own conduit and a full-size bonding conductor. ' : ''}Conduit is sized for this circuit alone.`,
+          entry: { load: `${v.value} ${v.unit}`, volts: `${i.voltage} V ${i.phases}ph`, amps: r.current, protection: `${r.ocpd} A breaker`, cable, bond: r.bond, conduit: conduitShort(r.conduit), drop: r.drop.percent },
+        };
+      },
+    },
+    motor: {
+      title: 'Three-phase motor circuit',
+      fields: [
+        ...motorFields, ...install,
+      ],
+      run(v) {
+        const i = motorInput(v);
+        const r = C.sizeMotor(i);
+        const cable = `${wire(r.size)} ${METAL[i.material]}`;
+        const device = T.MOTOR_OCPD[i.device].label.toLowerCase();
+        return {
+          headline: `${cable}, ${r.ocpd} A ${device}`,
+          rows: [['Table full-load current', `${fmt(r.fla)} A`],
+            ['Conductor minimum (125%)', `${fmt(r.design)} A`],
+            ['Conductor ampacity, corrected', `${fmt(r.ampacity)} A`],
+            ['Size set by', r.governing],
+            ['Overcurrent device, calculated max', `${fmt(r.maxOcpd)} A`],
+            ['Overload setting, maximum', `${fmt(r.overload)} A`],
+            ['Disconnect, minimum', `${fmt(r.disconnect)} A`],
+            ['NEMA starter', r.starter ? `Size ${r.starter}` : 'Above size 6, consult vendor'],
+            ['Running voltage drop', dropText(r.drop)],
+            ['Starting voltage drop, estimate', dropText(r.startDrop)],
+            ['Bonding conductor, copper', r.bond ? wire(r.bond) : 'Check code'],
+            ['Conduit', `${conduitText(r.conduit)} ${i.conduit}`]],
+          note: 'For a single squirrel-cage motor with a full-voltage starter, not a VFD (see the VFD motor tab). The starting estimate covers this cable only, at 6 times full-load current and 0.3 power factor. The overload uses nameplate current when you enter it.',
+          entry: { load: `${v.hp} hp`, volts: `${i.motorVoltage} V 3ph`, amps: r.fla, protection: `${r.ocpd} A ${device}`, cable, bond: r.bond, conduit: conduitShort(r.conduit), drop: r.drop.percent },
+        };
+      },
+    },
+    vfd: {
+      title: 'Three-phase motor on a VFD',
+      fields: [
+        ...motorFields,
+        num('inputCurrent', 'Drive input (A, optional)', ''),
+        num('maxDevice', 'Drive max device (A, optional)', ''),
+        ...install.flatMap((f) => (f.name === 'length'
+          ? [num('inLength', 'Supply to drive (m)', 15), num('outLength', 'Drive to motor (m)', 30)] : [f])),
+        check('bypass', 'Bypass contactor', false),
+      ],
+      run(v) {
+        const i = motorInput(v);
+        const r = C.sizeVfd(i);
+        const device = T.MOTOR_OCPD[i.device].label.toLowerCase();
+        const section = (name, s) => [[`${name} conductor`, `${wire(s.size)} ${METAL[i.material]}`],
+          [`${name} minimum / corrected ampacity`, `${fmt(s.design)} A / ${fmt(s.ampacity)} A`],
+          [`${name} size set by`, s.governing],
+          [`${name} voltage drop`, dropText(s.drop)],
+          [`${name} conduit`, `${conduitText(s.conduit)} ${i.conduit}`]];
+        const notes = ['Input and output run in separate conduits, and the voltage drop limit covers both together.'];
+        if (r.inputEstimated) notes.push('Drive input current is assumed equal to motor full-load current; enter the drive nameplate value to confirm.');
+        if (r.deviceUnconfirmed) notes.push('The overcurrent device is provisional: the drive manual may require a smaller rating or a specific fuse type.');
+        if (i.bypass) notes.push('Bypass needs its own motor overload relay.');
+        if (i.insulation !== 'RW90') notes.push('PVC insulation is a poor choice on drive output; use XLPE, ideally shielded VFD cable.');
+        notes.push('Long output cables can overstress motor insulation. Check the maximum motor cable length in the drive manual, and whether a dV/dt or sine-wave filter is needed.');
+        const cable = `In ${wire(r.line.size)}, out ${wire(r.load.size)} ${METAL[i.material]}`;
+        return {
+          headline: `${cable}, ${r.ocpd} A ${device}`,
+          rows: [['Motor full-load current', `${fmt(r.fla)} A`],
+            ['Drive input current', `${fmt(r.inputCurrent)} A${r.inputEstimated ? ' (assumed)' : ''}`],
+            ['Overcurrent device, max', `${fmt(r.maxOcpd)} A${r.deviceUnconfirmed ? ' (unconfirmed)' : ''}`],
+            ...section('Input', r.line), ...section('Output', r.load),
+            ['Total voltage drop', `${fmt(r.totalDrop, 2)}%`],
+            ['Overload setting, maximum', `${fmt(r.overload)} A`],
+            ['Disconnect, minimum', `${fmt(r.disconnect)} A`],
+            ['Bonding conductor, copper', r.bond ? wire(r.bond) : 'Check code']],
+          note: notes.join(' '),
+          entry: { load: `${v.hp} hp VFD`, volts: `${i.motorVoltage} V 3ph`, amps: r.fla, protection: `${r.ocpd} A ${device}`, cable, bond: r.bond,
+            conduit: `In ${conduitShort(r.line.conduit)}, out ${conduitShort(r.load.conduit)}`, drop: r.totalDrop },
+        };
+      },
+    },
+    drop: {
+      title: 'Voltage drop on a known cable',
+      fields: [
+        num('current', 'Current (A)', 50), pick('system', 'System', '600/3', SYSTEMS), num('pf', 'Power factor', 0.9, 0.01),
+        material, pick('size', 'Size', '6', T.SIZES.map((s) => [s, wire(s)])),
+        num('length', 'One-way length (m)', 100), num('sets', 'Parallel sets', 1, 1),
+      ],
+      run(v) {
+        if (!(Number.isInteger(v.sets) && v.sets > 0)) throw new Error('Parallel sets must be a whole number.');
+        const r = C.voltageDrop(parseSystem(v));
+        return {
+          headline: `${fmt(r.percent, 2)}% drop`,
+          rows: [['Voltage lost', `${fmt(r.volts, 2)} V`], ['Voltage at load', `${fmt(r.atLoad)} V`],
+            ['3% feeder or branch limit', r.percent <= 3 ? 'Within limit' : 'Over limit'],
+            ['5% total limit', r.percent <= 5 ? 'Within limit' : 'Over limit']],
+          note: 'Uses conductor resistance at 75 °C and reactance in non-metallic raceway. The 5% limit applies to the whole path from the service to the load.',
+        };
+      },
+    },
+  };
+
+  // ---- rendering ----
+  const main = $('#main');
+  const results = (r) => `<p class="headline">${esc(r.headline)}</p><dl>${r.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}`;
+  const options = (list, value) => list.map(([k, l]) => `<option value="${esc(k)}"${k === value ? ' selected' : ''}>${esc(l)}</option>`).join('');
+
+  function fieldHtml(f, value) {
+    if (f.type === 'checkbox') return `<label class="check"><input type="checkbox" name="${f.name}"${value ? ' checked' : ''}>${esc(f.label)}</label>`;
+    const control = f.type === 'select'
+      ? `<select name="${f.name}">${options(f.options, value)}</select>`
+      : `<input type="number" inputmode="decimal" name="${f.name}" step="${f.step}" value="${esc(value ?? '')}">`;
+    return `<label>${esc(f.label)}${control}</label>`;
+  }
+
+  function showCalc(id) {
+    const def = CALCS[id];
+    const saved = state.inputs[id] || {};
+    main.innerHTML = `<div class="split"><form class="panel"><h2>${def.title}</h2><div class="fields">${def.fields.map((f) => fieldHtml(f, saved[f.name] ?? f.value)).join('')}</div></form>
+      <section class="panel"><h2>Result</h2><div id="out" aria-live="polite"></div>
+      ${id === 'drop' ? '' : '<form class="save" id="save"><label>Circuit tag<input name="tag" type="text" maxlength="60" placeholder="P-101" required></label><button class="primary">Add to schedule</button></form><p class="note" id="saved" role="status"></p>'}</section></div>`;
+    const form = $('form', main);
+    let last = null;
+    const update = () => {
+      const v = {};
+      for (const f of def.fields) {
+        const el = $(`[name="${f.name}"]`, form); // not form.elements: "length" is taken
+        v[f.name] = f.type === 'checkbox' ? el.checked : f.type === 'number' ? (el.value === '' ? NaN : Number(el.value)) : el.value;
+      }
+      state.inputs[id] = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Number.isNaN(x) ? '' : x]));
+      persist();
+      try { last = def.run(v); $('#out').innerHTML = results(last); }
+      catch (e) { last = null; $('#out').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+      const btn = $('#save button');
+      if (btn) btn.disabled = !last;
+    };
+    form.addEventListener('input', update);
+    form.addEventListener('submit', (e) => e.preventDefault());
+    $('#save')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = e.target.elements.tag;
+      const tag = input.value.trim();
+      if (!tag || !last) return;
+      const row = { tag, ...last.entry };
+      const at = state.schedule.findIndex((s) => s.tag === tag);
+      if (at >= 0) state.schedule[at] = row; else state.schedule.push(row);
+      const ok = persist();
+      $('#saved').textContent = `${tag} ${at >= 0 ? 'updated in' : 'added to'} the schedule.${ok ? '' : ' This browser is blocking storage, so it will be lost when you close the page.'}`;
+      input.value = '';
+    });
+    update();
+  }
+
+  function showConduit() {
+    let saved = state.inputs.conduit;
+    if (!saved || !Array.isArray(saved.items)) saved = { conduit: 'EMT', items: [{ insulation: 'RW90', size: '12', qty: 6 }, { insulation: 'RW90', size: '10', qty: 3 }] };
+    state.inputs.conduit = saved;
+    const draw = () => {
+      main.innerHTML = `<div class="split"><form class="panel"><h2>Conduit fill</h2><div class="fields">${fieldHtml(conduit, saved.conduit)}</div>
+        <div class="scroll"><table><thead><tr><th>Insulation</th><th>Size</th><th>Qty</th><th>OD, mm (optional)</th><th></th></tr></thead><tbody>${saved.items.map((it, k) => `<tr data-k="${k}">
+        <td><select name="insulation" aria-label="Insulation">${options(insulation.options.map(([key]) => [key, key]), it.insulation)}</select></td>
+        <td><select name="size" aria-label="Size">${options(T.SIZES.map((s) => [s, wire(s)]), it.size)}</select></td>
+        <td><input type="number" name="qty" min="0" step="1" aria-label="Quantity" value="${esc(it.qty ?? '')}"></td>
+        <td><input type="number" name="od" min="0" step="any" aria-label="Outside diameter in mm" value="${esc(it.od ?? '')}"></td>
+        <td><button type="button" data-remove="${k}">Remove</button></td></tr>`).join('')}</tbody></table></div>
+        <div class="actions"><button type="button" id="add">Add conductor</button></div></form>
+        <section class="panel"><h2>Result</h2><div id="out" aria-live="polite"></div></section></div>`;
+      calc();
+    };
+    const calc = () => {
+      persist();
+      try {
+        const r = C.conduitFill(saved);
+        $('#out').innerHTML = results({
+          headline: r.selected ? `${r.selected.trade} mm ${conduit.options.find(([k]) => k === saved.conduit)[1]}` : 'Larger than 103 mm',
+          rows: [['Conductors', r.count], ['Total area', `${fmt(r.area)} mm²`], ['Maximum fill', `${r.limit}%`],
+            ...r.options.filter((o) => o.percent <= 200).map((o) => [`${o.trade} mm`, `${fmt(o.percent)}%${o.ok ? '' : ', too full'}`])],
+          note: 'Enter a diameter for armoured or multi-conductor cable, counting each cable as one.',
+        });
+      } catch (e) { $('#out').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+    };
+    main.oninput = (e) => {
+      const { name, value } = e.target;
+      const row = e.target.closest('tr');
+      if (row) saved.items[row.dataset.k][name] = name === 'qty' || name === 'od' ? (value === '' ? undefined : Number(value)) : value;
+      else if (name === 'conduit') saved.conduit = value;
+      calc();
+    };
+    main.onclick = (e) => {
+      if (e.target.id === 'add') saved.items.push({ insulation: 'RW90', size: '12', qty: 1 });
+      else if (e.target.dataset.remove) saved.items.splice(Number(e.target.dataset.remove), 1);
+      else return;
+      draw();
+    };
+    draw();
+  }
+
+  const COLS = [['tag', 'Tag'], ['load', 'Load'], ['volts', 'Voltage'], ['amps', 'Current (A)'], ['protection', 'Protection'],
+    ['cable', 'Conductor'], ['bond', 'Bond'], ['conduit', 'Conduit'], ['drop', 'Drop (%)']];
+  const cell = (row, k) => (k === 'amps' ? fmt(row[k]) : k === 'drop' ? fmt(row[k], 2) : k === 'bond' ? (row[k] ? wire(row[k]) : 'Check code') : row[k]);
+
+  function csv() {
+    // A leading apostrophe stops spreadsheets running text such as "=..." as a formula.
+    const q = (v) => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
+    return [COLS.map(([, l]) => q(l)), ...state.schedule.map((r) => COLS.map(([k]) => q(cell(r, k))))].map((l) => l.join(',')).join('\r\n');
+  }
+
+  function showSchedule() {
+    const rows = state.schedule;
+    main.innerHTML = `<section class="panel"><h2>Circuit schedule</h2>${rows.length ? `<div class="scroll"><table><thead><tr>${COLS.map(([, l]) => `<th>${l}</th>`).join('')}<th class="no-print"></th></tr></thead>
+      <tbody>${rows.map((r, k) => `<tr>${COLS.map(([c]) => `<td>${esc(cell(r, c))}</td>`).join('')}<td class="no-print"><button data-remove="${k}">Remove</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="actions"><button class="primary" id="csv">Export CSV</button><button id="print">Print or save PDF</button></div>
+      <p class="note no-print">Saved in this browser only. Export a copy to keep it.</p>` : '<p>No circuits yet. Size a feeder or motor, then add it with a tag.</p>'}</section>`;
+    main.onclick = (e) => {
+      if (e.target.dataset.remove) { rows.splice(Number(e.target.dataset.remove), 1); persist(); showSchedule(); }
+      if (e.target.id === 'print') window.print();
+      if (e.target.id === 'csv') {
+        const url = URL.createObjectURL(new Blob(['\ufeff' + csv()], { type: 'text/csv' }));
+        Object.assign(document.createElement('a'), { href: url, download: 'circuit-schedule.csv' }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    };
+  }
+
+  // ---- tabs ----
+  const TABS = { feeder: ['Feeder', () => showCalc('feeder')], motor: ['Motor', () => showCalc('motor')], vfd: ['VFD motor', () => showCalc('vfd')], drop: ['Voltage drop', () => showCalc('drop')],
+    conduit: ['Conduit fill', showConduit], schedule: ['Schedule', showSchedule] };
+  $('#tabs').innerHTML = Object.entries(TABS).map(([k, [l]]) => `<button data-tab="${k}">${l}</button>`).join('');
+  function route() {
+    const id = Object.hasOwn(TABS, location.hash.slice(1)) ? location.hash.slice(1) : 'feeder';
+    main.oninput = main.onclick = null;
+    document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === id ? 'page' : 'false'));
+    TABS[id][1]();
+  }
+  $('#tabs').addEventListener('click', (e) => { if (e.target.dataset.tab) location.hash = e.target.dataset.tab; });
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>
+</body>
+</html>
