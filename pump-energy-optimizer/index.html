@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pump Energy Optimizer</title>
+<link rel="icon" href="data:,">
+<style>:root { color-scheme: light dark;
+  --page: #f9f9f9; --surface: #fff; --ink: #191919; --muted: #666; --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,.12);
+  --plan: #257de0; --current: #f47230; --good: #006c10; --bad: #b3282a; --button-ink: #fff; --button: #1b64be; }
+@media (prefers-color-scheme: dark) { :root {
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --muted: #9c9c9c; --grid: #303030; --axis: #474747; --border: rgba(255,255,255,.13);
+  --plan: #338ced; --current: #e76624; --good: #53c556; --bad: #ff8f8f; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1320px; padding: 22px; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { font-size: 22px; margin: 0; }
+header p { margin: 2px 0 18px; color: var(--muted); }
+h2 { font-size: 16px; margin: 0; }
+.layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px; min-width: 0; margin-bottom: 18px; }
+fieldset { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+legend { padding: 0; font-weight: 600; margin-bottom: 8px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; align-items: end; }
+label { display: block; font-size: 13px; color: var(--muted); }
+input, select { display: block; width: 100%; height: 36px; margin-top: 3px; padding: 0 8px; font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 5px; }
+button { font: inherit; padding: 8px 14px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--button); border-color: var(--button); color: var(--button-ink); }
+:focus-visible { outline: 2px solid var(--plan); outline-offset: 2px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px 7px 0; border-top: 1px solid var(--grid); }
+th { color: var(--muted); font-size: 13px; font-weight: 500; border: 0; }
+form td, form th { padding: 2px 6px 2px 0; border: 0; } form td input, form td select { margin: 0; }
+summary { cursor: pointer; padding: 4px 0; }
+.scroll { overflow-x: auto; } .tall { max-height: 420px; overflow: auto; }
+.hero { font-size: 48px; font-weight: 600; line-height: 1.1; margin: 4px 0; }
+.sub { color: var(--muted); margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--grid); }
+.tiles b { display: block; font-size: 21px; font-weight: 600; } .tiles span { color: var(--muted); font-size: 13px; display: block; }
+.error { color: var(--bad); font-size: 17px; margin: 0; }
+.note { margin: 14px 0 0; padding-left: 12px; border-left: 3px solid var(--axis); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 4px; color: var(--muted); font-size: 13px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chart text { fill: var(--muted); font-size: 12px; } .chart .title { fill: var(--ink); font-weight: 600; font-size: 13px; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.18); padding: 8px 10px; font-size: 13px; width: 190px; }
+.tip div { display: flex; align-items: center; gap: 6px; } .tip i { width: 12px; height: 3px; } .tip span { color: var(--muted); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+@media (max-width: 900px) { body { padding: 14px; } .layout { grid-template-columns: minmax(0, 1fr); } main { order: -1; } .hero { font-size: 40px; } }
+@media print { form, .actions { display: none !important; } .layout { display: block; } .panel { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pump Energy Optimizer</h1>
+  <p>Finds the cheapest 24-hour pumping schedule that keeps your tank within limits.</p>
+</header>
+<div class="layout">
+  <form id="form" class="panel" aria-label="Station inputs"></form>
+  <main id="out" aria-live="off"></main>
+</div>
+<script>/*
+ * Station model and schedule optimizer: pure functions, no DOM.
+ * Flow L/s, head m, power kW, volume m3, tank levels in % of depth, time in minutes from midnight.
+ */
+(function (root) {
+  const DAY = 1440;
+  const EPS = 1e-6;
+  const LEVELS = 200; // resolution of the operating-point table
+  const need = (ok, message) => { if (!ok) throw new Error(message); };
+
+  // Quadratic through three points, as [a, b, c] for a + b x + c x^2
+  function fitQuadratic(p) {
+    const [[x1, y1], [x2, y2], [x3, y3]] = p;
+    const d1 = (y2 - y1) / (x2 - x1);
+    const c = ((y3 - y2) / (x3 - x2) - d1) / (x3 - x1);
+    const b = d1 - c * (x1 + x2);
+    return [y1 - b * x1 - c * x1 * x1, b, c];
+  }
+  const at = ([a, b, c], x) => a + b * x + c * x * x;
+
+  function validate(s) {
+    const positive = (v, name) => need(Number.isFinite(v) && v > 0, `${name} must be greater than zero.`);
+    const percent = (v, name) => need(Number.isFinite(v) && v >= 0 && v <= 100, `${name} must be between 0 and 100%.`);
+    need(Number.isInteger(s.pumps) && s.pumps >= 1 && s.pumps <= 6, 'Pumps available must be a whole number from 1 to 6.');
+    need(s.curve.flat().every((v) => Number.isFinite(v) && v >= 0), 'Fill in all nine pump curve values.');
+    const [p1, p2, p3] = s.curve;
+    need(p1[0] < p2[0] && p2[0] < p3[0], 'Pump curve flows must increase from point 1 to point 3.');
+    need(p1[1] > p2[1] && p2[1] > p3[1], 'Pump curve heads must fall from point 1 to point 3.');
+    need(s.curve.every((p) => p[2] <= 100) && p2[2] > 0 && p3[2] > 0, 'Pump efficiency must be between 0 and 100%, and above zero at points 2 and 3.');
+    const [, b, c] = fitQuadratic(s.curve.map(([q, h]) => [q, h]));
+    need(b + 2 * c * p1[0] <= EPS && b + 2 * c * p3[0] <= EPS, 'The fitted pump curve rises somewhere. Check the three head values.');
+    percent(s.motorEff, 'Motor efficiency'); positive(s.motorEff, 'Motor efficiency');
+    need(Number.isFinite(s.lift) && s.lift >= 0, 'Static lift cannot be negative.');
+    need(Number.isFinite(s.friction) && s.friction >= 0, 'Friction loss cannot be negative.');
+    positive(s.frictionFlow, 'Friction reference flow');
+    positive(s.volume, 'Tank volume'); positive(s.depth, 'Tank depth');
+    percent(s.minLevel, 'Minimum level'); percent(s.maxLevel, 'Maximum level');
+    need(s.minLevel < s.maxLevel, 'Minimum level must be below maximum level.');
+    need(s.startLevel >= s.minLevel && s.startLevel <= s.maxLevel, 'Midnight level must be between the minimum and maximum.');
+    percent(s.pumpOn, 'Lead pump start level'); percent(s.pumpOff, 'Pump stop level');
+    need(s.pumpOn < s.pumpOff, 'Lead pump start level must be below the stop level.');
+    positive(s.lagGap, 'Lag pump spacing');
+    positive(s.demand, 'Average demand');
+    need(s.profile.length === 24 && s.profile.every((v) => Number.isFinite(v) && v >= 0), 'Every hourly demand factor must be zero or more.');
+    need(s.price.length === 24 && s.price.every((v) => Number.isFinite(v) && v >= 0), 'Electricity prices must be zero or more.');
+    need(s.demandCharge >= 0, 'Demand charge must be zero or more.');
+    need(s.startCost >= 0, 'Wear cost must be zero or more.');
+    need(s.days >= 1 && s.days <= 366, 'Days per year must be between 1 and 366.');
+  }
+
+  // Where the pump curve meets the system curve with n equal pumps in parallel.
+  // Returns null when that point is off the end of the entered curve.
+  function operatingPoint(s, n, level) {
+    const headFit = fitQuadratic(s.curve.map(([q, h]) => [q, h]));
+    const effFit = fitQuadratic(s.curve.map(([q, , e]) => [q, e]));
+    const system = (q) => s.lift + (level / 100) * s.depth + s.friction * ((n * q) / s.frictionFlow) ** 1.852;
+    let lo = s.curve[0][0];
+    let hi = s.curve[2][0];
+    if (at(headFit, lo) <= system(lo) || at(headFit, hi) > system(hi)) return null;
+    for (let k = 0; k < 50; k++) {
+      const mid = (lo + hi) / 2;
+      if (at(headFit, mid) > system(mid)) lo = mid; else hi = mid;
+    }
+    const head = system(lo);
+    const eff = at(effFit, lo);
+    if (eff < 5) return null; // too close to shutoff to be a real running point
+    const flow = n * lo;
+    const power = (9.81 * (flow / 1000) * head) / ((Math.min(eff, 100) / 100) * (s.motorEff / 100));
+    return { flow, head, eff, power, specific: power / (flow * 3.6) };
+  }
+
+  // Precomputed flow and power for every pump count and level, interpolated between rows.
+  function stationTable(s) {
+    const rows = [];
+    for (let n = 1; n <= s.pumps; n++) {
+      rows[n] = Array.from({ length: LEVELS + 1 }, (_, k) => operatingPoint(s, n, (k / LEVELS) * 100));
+    }
+    return (n, volume) => {
+      if (n === 0) return { flow: 0, power: 0 };
+      const x = Math.min(Math.max(volume / s.volume, 0), 1) * LEVELS;
+      const k = Math.min(Math.floor(x), LEVELS - 1);
+      const [a, b] = [rows[n][k], rows[n][k + 1]];
+      if (!a || !b) return null;
+      const f = x - k;
+      return { flow: a.flow + (b.flow - a.flow) * f, power: a.power + (b.power - a.power) * f };
+    };
+  }
+
+  const demandAt = (s, t) => s.demand * s.profile[Math.floor(t / 60) % 24];
+  const priceAt = (s, t) => s.price[Math.floor(t / 60) % 24];
+
+  function advance(s, table, t, dt, volume, n) {
+    const run = table(n, volume);
+    if (!run) return null;
+    const pumped = (run.flow * dt * 60) / 1000;
+    const energy = (run.power * dt) / 60;
+    return { volume: volume + pumped - (demandAt(s, t) * dt * 60) / 1000, pumped, energy, power: run.power, cost: energy * priceAt(s, t) };
+  }
+
+  function summarize(steps, volumeStart) {
+    const sum = (k) => steps.reduce((a, r) => a + r[k], 0);
+    let starts = 0;
+    steps.forEach((r, k) => { starts += Math.max(0, r.pumps - (k ? steps[k - 1].pumps : 0)); });
+    return { steps, volumeStart, volumeEnd: steps[steps.length - 1].volume, cost: sum('cost'), energy: sum('energy'), pumped: sum('pumped'),
+      peak: Math.max(...steps.map((r) => r.power)), starts, lowest: Math.min(volumeStart, ...steps.map((r) => r.volume)) };
+  }
+
+  // Ordinary level control: lead pump at pumpOn, each lag pump lagGap lower, all stop at pumpOff.
+  function simulateCurrent(s, table, dt = 5) {
+    const start = (s.startLevel / 100) * s.volume;
+    let volume = start;
+    let n = 0;
+    const steps = [];
+    for (let t = 0; t < DAY; t += dt) {
+      const level = (volume / s.volume) * 100;
+      if (level >= s.pumpOff) n = 0;
+      else for (let k = n; k < s.pumps; k++) if (level <= s.pumpOn - k * s.lagGap) n = k + 1;
+      const r = advance(s, table, t, dt, volume, n);
+      need(r, `Level control needs ${n} pump${n > 1 ? 's' : ''} at ${Math.round(level)}% level, which is outside the entered pump curve. Check the curve and static lift.`);
+      volume = Math.min(Math.max(r.volume, 0), s.volume);
+      steps.push({ t, dt, pumps: n, ...r, volume });
+    }
+    return summarize(steps, start);
+  }
+
+  // Dynamic programming over time, tank volume and pumps running. Each cell keeps the true volume
+  // of its cheapest path, so level limits are checked on real trajectories, not rounded ones.
+  function solve(s, table, maxPumps, dt, cells = 600) {
+    const vMin = (s.minLevel / 100) * s.volume;
+    const vMax = (s.maxLevel / 100) * s.volume;
+    const start = (s.startLevel / 100) * s.volume;
+    const modes = maxPumps + 1;
+    const cellOf = (v) => Math.min(cells - 1, Math.max(0, Math.floor(((v - vMin) / (vMax - vMin)) * cells)));
+    const count = Math.round(DAY / dt);
+    let layer = new Array(cells * modes);
+    layer[cellOf(start) * modes] = { cost: 0, volume: start, pumps: 0, from: null };
+    for (let k = 0; k < count; k++) {
+      const next = new Array(cells * modes);
+      for (const node of layer) {
+        if (!node) continue;
+        for (let n = 0; n < modes; n++) {
+          const r = advance(s, table, k * dt, dt, node.volume, n);
+          if (!r || r.volume < vMin - EPS || r.volume > vMax + EPS) continue;
+          const cost = node.cost + r.cost + Math.max(0, n - node.pumps) * s.startCost;
+          const key = cellOf(r.volume) * modes + n;
+          const old = next[key];
+          if (!old || cost < old.cost - 1e-9 || (cost < old.cost + 1e-9 && r.volume > old.volume)) {
+            next[key] = { cost, volume: r.volume, pumps: n, from: node, step: { t: k * dt, dt, pumps: n, ...r } };
+          }
+        }
+      }
+      layer = next;
+    }
+    let best = null;
+    for (const node of layer) if (node && node.volume >= start - EPS && (!best || node.cost < best.cost)) best = node;
+    if (!best) return null;
+    const steps = [];
+    for (let node = best; node.from; node = node.from) steps.push(node.step);
+    return { ...summarize(steps.reverse(), start), objective: best.cost };
+  }
+
+  const yearly = (s, cost, peak) => cost * s.days + peak * s.demandCharge * 12;
+
+  function optimize(s, { dt = 30, cells } = {}) {
+    validate(s);
+    const table = stationTable(s);
+    // A demand charge depends on the day's peak, so solve once per limit on pumps running and compare.
+    let best = null;
+    for (let cap = 1; cap <= s.pumps; cap++) {
+      const plan = solve(s, table, cap, dt, cells);
+      if (!plan) continue;
+      const total = plan.objective * s.days + plan.peak * s.demandCharge * 12;
+      if (!best || total < best.total - 1e-9) best = { ...plan, total };
+    }
+    need(best, 'No schedule meets demand and keeps the tank inside its limits. Try more pumps, a wider level range or lower demand.');
+    return best;
+  }
+
+  function analyze(s) {
+    const plan = optimize(s);
+    const current = simulateCurrent(s, stationTable(s));
+    // Level control may finish the day fuller or emptier. Value that water at its own average cost.
+    const source = current.pumped > 0 ? current : plan;
+    const unitCost = source.pumped > 0 ? source.cost / source.pumped : 0;
+    const adjustment = (current.volumeStart - current.volumeEnd) * unitCost;
+    const dailyCurrent = Math.max(0, current.cost + adjustment);
+    const yearCurrent = yearly(s, dailyCurrent, current.peak);
+    const yearPlan = yearly(s, plan.cost, plan.peak);
+    const mid = (s.minLevel + s.maxLevel) / 2;
+    return {
+      plan, current, adjustment, dailyCurrent, yearCurrent, yearPlan, saving: yearCurrent - yearPlan,
+      percent: yearCurrent > 0 ? ((yearCurrent - yearPlan) / yearCurrent) * 100 : 0,
+      currentBelowMin: current.lowest < (s.minLevel / 100) * s.volume - EPS,
+      points: Array.from({ length: s.pumps }, (_, k) => operatingPoint(s, k + 1, mid)),
+    };
+  }
+
+  // Merge equal neighbours into [{ from, to, pumps }]
+  function segments(steps) {
+    const out = [];
+    for (const r of steps) {
+      const last = out[out.length - 1];
+      if (last && last.pumps === r.pumps) last.to = r.t + r.dt;
+      else out.push({ from: r.t, to: r.t + r.dt, pumps: r.pumps });
+    }
+    return out;
+  }
+
+  const api = { fitQuadratic, operatingPoint, stationTable, advance, simulateCurrent, optimize, analyze, segments };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.PEO_MODEL = api;
+})(globalThis);
+</script>
+<script>/* Example inputs. Prices are illustrative, not a published tariff. */
+(function (root) {
+  const hours = (text) => [...text].map((c) => ({ o: 'off', m: 'mid', p: 'peak' }[c]));
+  const P = {
+    PROFILES: {
+      residential: { label: 'Residential', values: [0.5, 0.45, 0.4, 0.4, 0.5, 0.8, 1.3, 1.6, 1.5, 1.3, 1.15, 1.1, 1.05, 1, 0.95, 1, 1.15, 1.35, 1.5, 1.45, 1.25, 1, 0.75, 0.55] },
+      flat: { label: 'Flat', values: Array(24).fill(1) },
+    },
+    PERIODS: {
+      winter: { label: 'Winter weekday', values: hours('ooooooo' + 'pppp' + 'mmmmmm' + 'pp' + 'ooooo') },
+      summer: { label: 'Summer weekday', values: hours('ooooooo' + 'mmmm' + 'pppppp' + 'mm' + 'ooooo') },
+      flat: { label: 'One price all day', values: hours('o'.repeat(24)) },
+    },
+    DEFAULTS: {
+      pumps: 3, curve: [[0, 62, 0], [60, 50, 80], [90, 38, 74]], motorEff: 93,
+      lift: 35, friction: 5, frictionFlow: 70,
+      volume: 4000, depth: 8, minLevel: 30, maxLevel: 95, startLevel: 70,
+      pumpOn: 65, pumpOff: 90, lagGap: 10,
+      demand: 60, profileName: 'residential',
+      periodName: 'winter', off: 0.08, mid: 0.12, peak: 0.17,
+      demandCharge: 0, startCost: 0.5, days: 250,
+    },
+  };
+  P.DEFAULTS.profile = [...P.PROFILES.residential.values];
+  P.DEFAULTS.periods = [...P.PERIODS.winter.values];
+  // Form values -> model input
+  P.toStation = (f) => ({ ...f, price: f.periods.map((p) => f[p]) });
+  if (typeof module !== 'undefined') module.exports = P;
+  else root.PEO_PRESETS = P;
+})(globalThis);
+</script>
+<script>/* Interface: inputs on the left, results recalculated shortly after each change. */
+(function () {
+  const M = PEO_MODEL;
+  const P = PEO_PRESETS;
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const fmt = (n, d = 0) => (Number(n.toFixed(d)) || 0).toLocaleString('en-CA', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const money = (n, d = 0) => `${Number(n.toFixed(d)) < 0 ? '−' : ''}$${fmt(Math.abs(n), d)}`;
+  const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const PERIOD_NAME = { off: 'Off-peak', mid: 'Mid-peak', peak: 'On-peak' };
+
+  // ---- inputs ----
+  const KEY = 'pump-energy-optimizer';
+  const fresh = () => structuredClone(P.DEFAULTS);
+  let f = fresh();
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    const ok = saved && Object.keys(f).every((k) => k in saved) && saved.curve.length === 3 && saved.curve.every((p) => p.length === 3)
+      && saved.profile.length === 24 && saved.periods.length === 24 && saved.periods.every((p) => p in PERIOD_NAME);
+    if (ok) f = saved;
+  } catch { /* no usable saved inputs */ }
+
+  const GROUPS = [
+    ['Pumps', [['pumps', 'Pumps available'], ['motorEff', 'Motor efficiency (%)'], 'curve']],
+    ['Pipeline', [['lift', 'Lift to tank floor (m)'], ['friction', 'Friction loss (m)'], ['frictionFlow', 'at flow of (L/s)']]],
+    ['Tank', [['volume', 'Volume (m³)'], ['depth', 'Depth (m)'], ['minLevel', 'Minimum level (%)'], ['maxLevel', 'Maximum level (%)'], ['startLevel', 'Level at midnight (%)']]],
+    ['Current level control', [['pumpOn', 'Lead pump starts (%)'], ['pumpOff', 'All pumps stop (%)'], ['lagGap', 'Lag pump spacing (%)']]],
+    ['Demand', [['demand', 'Average demand (L/s)'], 'profileName']],
+    ['Electricity', ['periodName', ['off', 'Off-peak ($/kWh)'], ['mid', 'Mid-peak ($/kWh)'], ['peak', 'On-peak ($/kWh)'], ['demandCharge', 'Demand charge ($/kW/month)'],
+      ['startCost', 'Wear cost per start ($)'], ['days', 'Days per year']]],
+  ];
+  const val = (v) => (Number.isFinite(v) ? v : '');
+  const number = (path, v, label) => `<input type="number" inputmode="decimal" step="any" data-path="${path}" value="${val(v)}"${label ? ` aria-label="${label}"` : ''}>`;
+  const select = (path, options, v, label) => `<select data-path="${path}"${label ? ` aria-label="${label}"` : ''}>${options.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  const presetOptions = (set, v) => [...Object.entries(set).map(([k, p]) => [k, p.label]), ...(v === 'custom' ? [['custom', 'Custom']] : [])];
+
+  function field(x) {
+    if (x === 'curve') return `<div style="grid-column:1/-1"><table><thead><tr><th>Curve, one pump</th><th>Flow (L/s)</th><th>Head (m)</th><th>Eff. (%)</th></tr></thead><tbody>${f.curve.map((p, i) =>
+      `<tr><th>Point ${i + 1}</th>${p.map((v, j) => `<td>${number(`curve.${i}.${j}`, v, `Point ${i + 1} ${['flow', 'head', 'efficiency'][j]}`)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    if (x === 'profileName') return `<label>Daily pattern${select(x, presetOptions(P.PROFILES, f[x]), f[x])}</label>`;
+    if (x === 'periodName') return `<label style="grid-column:1/-1">Price periods${select(x, presetOptions(P.PERIODS, f[x]), f[x])}</label>`;
+    return `<label>${x[1]}${number(x[0], f[x[0]])}</label>`;
+  }
+
+  function drawForm() {
+    const open = $('#form details')?.open;
+    $('#form').innerHTML = GROUPS.map(([name, items]) => `<fieldset><legend>${name}</legend><div class="fields">${items.map(field).join('')}</div></fieldset>`).join('')
+      + `<details${open ? ' open' : ''}><summary>Edit hour by hour</summary><table><thead><tr><th>Hour</th><th>Demand factor</th><th>Price period</th></tr></thead><tbody>${f.profile.map((v, h) =>
+        `<tr><td>${clock(h * 60)}</td><td>${number(`profile.${h}`, v, `Demand factor at ${clock(h * 60)}`)}</td><td>${select(`periods.${h}`, Object.entries(PERIOD_NAME), f.periods[h], `Price period at ${clock(h * 60)}`)}</td></tr>`).join('')}</tbody></table></details>
+      <div class="actions"><button type="button" id="reset">Reset to example</button></div>`;
+  }
+
+  let timer;
+  $('#form').addEventListener('input', (e) => {
+    const path = e.target.dataset.path?.split('.');
+    if (!path) return;
+    const value = e.target.type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value;
+    path.slice(0, -1).reduce((o, k) => o[k], f)[path.at(-1)] = value;
+    const presetChange = { profileName: ['profile', P.PROFILES], periodName: ['periods', P.PERIODS] }[path[0]];
+    if (presetChange && value !== 'custom') { f[presetChange[0]] = [...presetChange[1][value].values]; redrawForm(path[0]); }
+    // Hand edits turn a preset into "Custom"
+    const owner = { profile: 'profileName', periods: 'periodName' }[path[0]];
+    if (owner && f[owner] !== 'custom') { f[owner] = 'custom'; redrawForm(path.join('.')); }
+    clearTimeout(timer);
+    timer = setTimeout(calculate, 200);
+  });
+  function redrawForm(focus) { drawForm(); $(`[data-path="${focus}"]`).focus(); }
+  $('#form').addEventListener('submit', (e) => e.preventDefault());
+  $('#form').addEventListener('click', (e) => { if (e.target.id === 'reset') { f = fresh(); drawForm(); calculate(); } });
+
+  // ---- results ----
+  let s; let r;
+  function calculate() {
+    try { localStorage.setItem(KEY, JSON.stringify(f)); } catch { /* storage blocked: carry on */ }
+    s = P.toStation(f);
+    try { r = M.analyze(s); }
+    catch (e) { $('#out').innerHTML = `<section class="panel"><p class="error" role="alert">${esc(e.message)}</p></section>`; return; }
+    const { plan, current } = r;
+    const tile = (label, a, b) => `<div><span>${label}</span><b>${a}</b><span>${b}</span></div>`;
+    const notes = [];
+    if (Object.keys(P.DEFAULTS).every((k) => JSON.stringify(f[k]) === JSON.stringify(P.DEFAULTS[k]))) notes.push('These are made-up example numbers. Enter your own station and utility rates to get a real estimate.');
+    if (r.currentBelowMin) notes.push('Your current level control lets the tank fall below the minimum, so the two costs are not like for like.');
+    if (plan.peak > current.peak + 1) notes.push(`The optimized schedule raises peak power by ${fmt(plan.peak - current.peak)} kW. ${s.demandCharge > 0 ? 'The extra demand charge is already included.' : 'If you pay a demand charge, enter it: it can cancel the saving.'}`);
+    const worth = r.saving >= 0.5;
+    $('#out').innerHTML = `
+      <section class="panel"><p class="sub">${worth ? 'Estimated saving per year' : 'No saving found'}</p>
+        <p class="hero">${money(Math.max(0, r.saving))}</p>
+        <p class="sub">${worth ? `${fmt(r.percent, 1)}% less than level control, from ${money(r.yearCurrent)} to ${money(r.yearPlan)}` : 'Your current level control already costs about as little as any schedule for these inputs.'}</p>
+        <div class="tiles">
+          ${tile('Energy cost per day', money(plan.cost, 2), `now ${money(r.dailyCurrent, 2)}`)}
+          ${tile('Energy per day', `${fmt(plan.energy)} kWh`, `now ${fmt(current.energy)} kWh`)}
+          ${tile('Peak power', `${fmt(plan.peak)} kW`, `now ${fmt(current.peak)} kW`)}
+          ${tile('Pump starts per day', plan.starts, `now ${current.starts}`)}
+          ${tile('Lowest tank level', `${fmt((plan.lowest / s.volume) * 100)}%`, `now ${fmt((current.lowest / s.volume) * 100)}%`)}
+        </div>${notes.map((n) => `<p class="note">${n}</p>`).join('')}</section>
+      <section class="panel"><h2>The day, hour by hour</h2>
+        <div class="legend"><span><i style="background:var(--plan)"></i>Optimized</span><span><i style="background:var(--current)"></i>Current level control</span></div>
+        <div class="chart" id="chart"></div></section>
+      <section class="panel"><h2>Schedule to run</h2><div class="scroll"><table><thead><tr><th>From</th><th>To</th><th>Pumps</th><th>Tank level at end</th></tr></thead><tbody>${M.segments(plan.steps).map((g) =>
+        `<tr><td>${clock(g.from)}</td><td>${clock(g.to)}</td><td>${g.pumps ? plural(g.pumps, 'pump') : 'Off'}</td><td>${fmt((levelAt(plan, g.to) / s.volume) * 100)}%</td></tr>`).join('')}</tbody></table></div>
+        <div class="actions"><button class="primary" id="csv">Export half-hourly CSV</button><button id="print">Print</button></div>
+        <details><summary>Show half-hourly table</summary><div class="tall"><table><thead><tr>${COLS.map((c) => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${halfHours().map((row) =>
+        `<tr>${COLS.map((c) => `<td>${c[1](row)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details></section>
+      <section class="panel"><h2>Where the station operates</h2><p class="sub">With the tank midway between its limits. Lower kWh per m³ is better.</p>
+        <div class="scroll"><table><thead><tr><th>Running</th><th>Station flow</th><th>Head</th><th>Pump efficiency</th><th>Power</th><th>Energy use</th></tr></thead><tbody>${r.points.map((p, k) =>
+        `<tr><td>${plural(k + 1, 'pump')}</td>${p ? `<td>${fmt(p.flow, 1)} L/s</td><td>${fmt(p.head, 1)} m</td><td>${fmt(p.eff, 1)}%</td><td>${fmt(p.power, 1)} kW</td><td>${fmt(p.specific, 3)} kWh/m³</td>` : '<td colspan="5">Outside the entered pump curve, not used</td>'}</tr>`).join('')}</tbody></table></div></section>`;
+    drawChart();
+  }
+
+  const levelAt = (run, t) => (t === 0 ? run.volumeStart : run.steps[Math.round(t / run.steps[0].dt) - 1].volume);
+  const pumpsAt = (run, t) => run.steps[Math.min(Math.floor(t / run.steps[0].dt), run.steps.length - 1)].pumps;
+  const priceAt = (t) => s.price[Math.floor(t / 60) % 24];
+  const pct = (v) => (v / s.volume) * 100;
+  const halfHours = () => r.plan.steps.map((p) => ({ ...p, level: pct(p.volume), nowPumps: pumpsAt(r.current, p.t), nowLevel: pct(levelAt(r.current, p.t + p.dt)), price: priceAt(p.t) }));
+  const COLS = [['Start', (x) => clock(x.t)], ['Price ($/kWh)', (x) => x.price.toFixed(3)], ['Optimized pumps', (x) => x.pumps], ['Optimized power (kW)', (x) => x.power.toFixed(1)],
+    ['Optimized level at end (%)', (x) => x.level.toFixed(1)], ['Current pumps', (x) => x.nowPumps], ['Current level at end (%)', (x) => x.nowLevel.toFixed(1)]];
+
+  // ---- chart: four rows on one time axis ----
+  function drawChart() {
+    const box = $('#chart');
+    const W = Math.max(320, box.clientWidth);
+    const L = 44; const R = 12; const plotW = W - L - R;
+    const x = (t) => L + (t / 1440) * plotW;
+    const maxPrice = Math.max(...s.price) || 1;
+    const rows = { price: [26, 56], plan: [116, 56], current: [206, 56], level: [296, 170] };
+    const H = 498;
+    const y = (row, frac) => rows[row][0] + rows[row][1] * (1 - frac);
+    const line = (x1, y1, x2, y2, color, extra = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" ${extra}/>`;
+    const text = (tx, ty, str, extra = '') => `<text x="${tx}" y="${ty}" ${extra}>${str}</text>`;
+    let g = '';
+    const title = (row, str) => { g += text(L, rows[row][0] - 9, str, 'class="title"'); };
+    const tick = (row, frac, str) => { g += line(L, y(row, frac), W - R, y(row, frac), frac === 0 ? 'var(--axis)' : 'var(--grid)') + text(L - 7, y(row, frac) + 4, str, 'text-anchor="end"'); };
+
+    title('price', 'Electricity price ($/kWh)');
+    tick('price', 1, maxPrice.toFixed(2)); tick('price', 0, '0');
+    let d = '';
+    s.price.forEach((p, h) => { d += `${h ? 'L' : 'M'}${x(h * 60)} ${y('price', p / maxPrice)}L${x(h * 60 + 60)} ${y('price', p / maxPrice)}`; });
+    g += `<path d="${d}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linejoin="round"/>`;
+
+    for (const [row, run, str] of [['plan', r.plan, 'Pumps running, optimized'], ['current', r.current, 'Pumps running, current']]) {
+      title(row, str);
+      tick(row, 1, s.pumps); tick(row, 0, '0');
+      for (const seg of M.segments(run.steps)) {
+        if (!seg.pumps) continue;
+        const x1 = x(seg.from); const w = Math.max(1, x(seg.to) - x1 - 2); const top = y(row, seg.pumps / s.pumps); const c = Math.min(4, w / 2);
+        g += `<path d="M${x1} ${y(row, 0)}V${top + c}q0 ${-c} ${c} ${-c}h${w - 2 * c}q${c} 0 ${c} ${c}V${y(row, 0)}z" fill="var(--${row})"/>`;
+      }
+    }
+
+    title('level', 'Tank level (%)');
+    [0, 0.25, 0.5, 0.75, 1].forEach((v) => tick('level', v, v * 100));
+    for (const [v, name, dy] of [[s.maxLevel, 'Maximum', -6], [s.minLevel, 'Minimum', 15]]) {
+      g += line(L, y('level', v / 100), W - R, y('level', v / 100), 'var(--muted)', 'stroke-width="1.5" stroke-dasharray="6 4"') + text(W - R - 4, y('level', v / 100) + dy, `${name} ${v}%`, 'text-anchor="end"');
+    }
+    for (const [run, color] of [[r.current, 'current'], [r.plan, 'plan']]) {
+      const pts = [[0, run.volumeStart], ...run.steps.map((p) => [p.t + p.dt, p.volume])];
+      g += `<polyline points="${pts.map(([t, v]) => `${x(t).toFixed(1)},${y('level', v / s.volume).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--${color})" stroke-width="2" stroke-linejoin="round"/>`;
+    }
+    const every = W < 560 ? 6 : 3;
+    for (let h = 0; h <= 24; h += every) g += text(x(h * 60), H - 10, clock(h * 60), `text-anchor="${h === 24 ? 'end' : 'middle'}"`);
+    g += `<line id="cross" y1="${rows.price[0]}" y2="${y('level', 0)}" stroke="var(--muted)" visibility="hidden"/>`;
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Price, pumps running and tank level over 24 hours. Use the arrow keys to read values, or open the half-hourly table below.">${g}</svg><div class="tip" hidden></div>`;
+
+    const svg = $('svg', box); const tip = $('.tip', box); const cross = $('#cross', box);
+    let k = 0;
+    const show = (index) => {
+      k = Math.min(47, Math.max(0, index));
+      const t = k * 30; const px = x(t);
+      cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
+      const row = (color, value, label) => `<div><i style="background:var(--${color})"></i><b>${value}</b><span>${label}</span></div>`;
+      const lv = (run) => `${fmt(pct(levelAt(run, t)))}%`;
+      const n = (run) => (pumpsAt(run, t) ? plural(pumpsAt(run, t), 'pump') : 'Off');
+      tip.innerHTML = `<div><b>${clock(t)}</b><span>${money(priceAt(t), 3)}/kWh</span></div>${row('plan', `${n(r.plan)}, ${lv(r.plan)}`, 'optimized')}${row('current', `${n(r.current)}, ${lv(r.current)}`, 'current')}<div><span>Limits ${s.minLevel}% to ${s.maxLevel}%</span></div>`;
+      tip.hidden = false;
+      const scale = svg.clientWidth / W;
+      tip.style.left = `${px * scale + (px > W / 2 ? -202 : 12)}px`;
+      tip.style.top = `${rows.level[0] * scale + 30}px`;
+    };
+    const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+    svg.onpointermove = svg.onpointerdown = (e) => {
+      const b = svg.getBoundingClientRect();
+      show(Math.round((((e.clientX - b.left) * (W / b.width) - L) / plotW) * 48));
+    };
+    svg.onpointerleave = hide; svg.onblur = hide; svg.onfocus = () => { if (svg.matches(':focus-visible')) show(k); };
+    svg.onkeydown = (e) => { const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (step) { e.preventDefault(); show(k + step); } };
+  }
+
+  $('#out').addEventListener('click', (e) => {
+    if (e.target.id === 'print') window.print();
+    if (e.target.id !== 'csv') return;
+    const text = [COLS.map((c) => c[0]).join(','), ...halfHours().map((row) => COLS.map((c) => c[1](row)).join(','))].join('\r\n');
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+    Object.assign(document.createElement('a'), { href: url, download: 'pump-schedule.csv' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  let width = innerWidth;
+  window.addEventListener('resize', () => { if (innerWidth !== width && $('#chart')) { width = innerWidth; drawChart(); } });
+
+  drawForm();
+  calculate();
+})();
+</script>
+</body>
+</html>
